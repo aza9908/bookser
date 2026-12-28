@@ -1,11 +1,11 @@
 import { SUBSCRIPTION_COPY } from "@/lib/subscriptionCopy";
 import { CREDITS_PATH } from "@/lib/bookCredits";
 import { Link } from "wouter";
-import { CLASS_ENTRY } from "@/lib/classEntry";
+import { ParentHome } from "@/components/ParentHome";
 import { PARENT_COPY } from "@/lib/parentDashboardCopy";
 import { useGuidePreferences } from "@/hooks/useGuidePreferences";
 import { useEffect, useState } from "react";
-import { ArrowLeft, BookOpen, Check, ChevronRight, LibraryBig, School } from "lucide-react";
+import { ArrowLeft, Check } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ParentGate } from "@/components/ParentGate";
 import { DeleteAccountCard } from "@/components/DeleteAccountCard";
@@ -25,10 +25,10 @@ import {
  * проверяем код здесь перед запуском магазина или восстановлением покупок.
  */
 
-const FAMILY_MENU = {
-  ru: { read: "Вернуться к сказкам", access: "Полная библиотека и восстановление доступа", offline: "Не удалось проверить доступ. Проверьте подключение к интернету." },
-  kk: { read: "Ертегілерге оралу", access: "Толық кітапхана және қолжетімділікті қалпына келтіру", offline: "Қолжетімділікті тексеру мүмкін болмады. Интернет байланысын тексеріңіз." },
-  en: { read: "Back to stories", access: "Explore the full library or restore access", offline: "We couldn’t check your access. Check your internet connection." },
+const FAMILY_OFFLINE = {
+  ru: "Не удалось проверить доступ. Проверьте подключение к интернету.",
+  kk: "Қолжетімділікті тексеру мүмкін болмады. Интернет байланысын тексеріңіз.",
+  en: "We couldn’t check your access. Check your internet connection.",
 };
 
 interface Props {
@@ -42,7 +42,7 @@ interface Props {
 }
 
 export default function PaywallPage({ user, unreachable, onSubscribed, onRetry, onFree, onClassroom }: Props) {
-  const { language } = useGuidePreferences();
+  const { language, setLanguage } = useGuidePreferences();
   const c = SUBSCRIPTION_COPY[language];
   const parent = PARENT_COPY[language];
   const benefits = [
@@ -53,7 +53,7 @@ export default function PaywallPage({ user, unreachable, onSubscribed, onRetry, 
   ];
   // Opening the parent area never selects an offer, even after a StoreKit outage.
   const [stage, setStage] = useState<"family" | "intro" | "subscribe" | "restore" | "busy" | "plans">(onFree ? "family" : "intro");
-  const menu = FAMILY_MENU[language];
+  const offline = FAMILY_OFFLINE[language];
   /** Удаление аккаунта: без подписки в дашборд не попасть, поэтому оно и здесь. */
   const [deletion, setDeletion] = useState<"closed" | "gate" | "open">("closed");
   const { unlocked, captureApproval, lock } = useParentAccess();
@@ -136,13 +136,23 @@ export default function PaywallPage({ user, unreachable, onSubscribed, onRetry, 
     );
   }
 
-  const home = onFree && (stage === "family" || !unlocked);
+  if (onFree && !unlocked) return null;
   const busy = stage === "busy" || restoring;
+  if (onFree && stage === "family") {
+    return <ParentHome language={language} setLanguage={setLanguage} guest={user.isAnonymous}
+      theme={<ThemeToggle />} credits={<Link href={CREDITS_PATH}>{parent.credits}</Link>}
+      onDetails={() => { setDeletion("closed"); setStage("intro"); }}
+      onRead={() => { lock(); onFree(); }}
+      onClassroom={onClassroom && (() => { lock(); onClassroom(); })}
+      status={unreachable && <div role="status">{offline} <button type="button" onClick={onRetry}>{c.retry}</button></div>}
+      account={deletion === "open" ? <DeleteAccountCard user={user} /> :
+        <button type="button" onClick={() => setDeletion("open")}>{parent.deleteAccount}</button>} />;
+  }
   return (
     <div className="min-h-dvh flex flex-col" lang={language}>
       {/* Сетка, а не justify-between: логотип точно по центру. */}
       <header className="grid grid-cols-[1fr_auto_1fr] items-center px-5 py-4">
-        {onFree && !home ? (
+        {onFree ? (
           <button type="button" aria-label={c.back} disabled={busy}
             className="w-11 h-11 grid place-items-center rounded-2xl bg-white/70 dark:bg-white/10 shadow-soft"
             onClick={() => { setStage("family"); setError(""); setNotice(""); }}>
@@ -159,81 +169,57 @@ export default function PaywallPage({ user, unreachable, onSubscribed, onRetry, 
 
       <main className="flex-1 flex flex-col justify-center px-6 pb-8">
         <div className="w-full max-w-sm mx-auto animate-fade-up">
-          {home ? <section className="grid gap-3 text-ink dark:text-white">
-            <h1 className="mb-3 text-center font-display font-extrabold text-3xl">{parent.dashboard}</h1>
-            <button type="button" className="btn-primary w-full flex items-center justify-center gap-2"
-              onClick={() => { lock(); onFree(); }}>
-              <BookOpen size={20} aria-hidden="true" />{menu.read}
-            </button>
-            {onClassroom && <button type="button" className="btn-ghost w-full flex items-center gap-3 text-left"
-              onClick={() => { lock(); onClassroom(); }}>
-              <School size={20} className="shrink-0" aria-hidden="true" />
-              <span className="flex-1">{user.isAnonymous ? CLASS_ENTRY[language].student : CLASS_ENTRY[language].teacher}</span>
-              <ChevronRight size={18} aria-hidden="true" />
-            </button>}
-            <button type="button" className="btn-ghost w-full flex items-center gap-3 text-left"
-              disabled={!unlocked} onClick={() => { setDeletion("closed"); setStage("intro"); }}>
-              <LibraryBig size={20} className="shrink-0" aria-hidden="true" />
-              <span className="flex-1">{menu.access}</span>
-              <ChevronRight size={18} aria-hidden="true" />
-            </button>
-            {unreachable && <div role="status" className="text-sm text-ink-soft text-center">
-              {menu.offline} <button type="button" className="underline font-bold min-h-11" onClick={onRetry}>{c.retry}</button>
-            </div>}
-            <Link href={CREDITS_PATH} className="grid place-items-center min-h-11 text-sm underline">{parent.credits}</Link>
-          </section> : <>
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-brand-500 mb-3">
-              {import.meta.env.VITE_IOS_STOREKIT_MONTHLY === "1" ? "Bookser Pro" : c.title}
-            </p>
-            <h1 className="font-display font-extrabold text-[2.1rem] leading-[1.05] tracking-[-0.02em] text-ink dark:text-white">
-              {c.headline}
-            </h1>
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-brand-500 mb-3">
+            {import.meta.env.VITE_IOS_STOREKIT_MONTHLY === "1" ? "Bookser Pro" : c.title}
+          </p>
+          <h1 className="font-display font-extrabold text-[2.1rem] leading-[1.05] tracking-[-0.02em] text-ink dark:text-white">
+            {c.headline}
+          </h1>
 
-            <ul className="mt-6 space-y-4">
-              {benefits.map((b) => (
-                <li key={b.title} className="flex gap-3 items-start">
-                  <span className="w-10 h-10 rounded-2xl bg-brand-500/10 grid place-items-center shrink-0 text-xl">
-                    {b.icon}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="font-bold text-[15px] leading-snug text-ink dark:text-white">{b.title}</p>
-                    <p className="text-sm leading-snug text-ink-faint">{b.text}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
+          <ul className="mt-6 space-y-4">
+            {benefits.map((b) => (
+              <li key={b.title} className="flex gap-3 items-start">
+                <span className="w-10 h-10 rounded-2xl bg-brand-500/10 grid place-items-center shrink-0 text-xl">
+                  {b.icon}
+                </span>
+                <div className="min-w-0">
+                  <p className="font-bold text-[15px] leading-snug text-ink dark:text-white">{b.title}</p>
+                  <p className="text-sm leading-snug text-ink-faint">{b.text}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
 
-            {unreachable && (
-              <div className="mt-6 rounded-2xl bg-amber-50 dark:bg-amber-500/10 px-4 py-3 text-sm text-ink-soft dark:text-ink-faint">
-                {c.failed}{" "}
-                <button className="font-bold text-brand-500" onClick={onRetry}>
-                  {c.retry}
-                </button>
-              </div>
-            )}
-            {error && (
-              <p className="mt-4 text-sm text-red-500 bg-red-50 dark:bg-red-500/10 rounded-2xl px-4 py-3">{error}</p>
-            )}
-            {notice && (
-              <p className="mt-4 text-sm text-ink-soft dark:text-ink-faint bg-black/[0.03] dark:bg-white/5 rounded-2xl px-4 py-3">
-                {notice}
-              </p>
-            )}
-
-            <div className="mt-7 space-y-3">
-              <button className="btn-primary w-full" disabled={busy} onClick={() => void openPaywall()}>
-                {stage === "busy" ? c.open : c.select}
-              </button>
-              <button className="btn-ghost w-full" disabled={busy} onClick={() => void restore()}>
-                {restoring ? c.checking : c.restore}
+          {unreachable && (
+            <div className="mt-6 rounded-2xl bg-amber-50 dark:bg-amber-500/10 px-4 py-3 text-sm text-ink-soft dark:text-ink-faint">
+              {c.failed}{" "}
+              <button className="font-bold text-brand-500" onClick={onRetry}>
+                {c.retry}
               </button>
             </div>
-
-            <p className="mt-5 text-xs text-ink-faint leading-relaxed text-center">
-              {onFree ? c.approvalText : c.parent}
+          )}
+          {error && (
+            <p className="mt-4 text-sm text-red-500 bg-red-50 dark:bg-red-500/10 rounded-2xl px-4 py-3">{error}</p>
+          )}
+          {notice && (
+            <p className="mt-4 text-sm text-ink-soft dark:text-ink-faint bg-black/[0.03] dark:bg-white/5 rounded-2xl px-4 py-3">
+              {notice}
             </p>
-          </>}
-          {(!onFree || home) && (deletion === "open" && unlocked ? (
+          )}
+
+          <div className="mt-7 space-y-3">
+            <button className="btn-primary w-full" disabled={busy} onClick={() => void openPaywall()}>
+              {stage === "busy" ? c.open : c.select}
+            </button>
+            <button className="btn-ghost w-full" disabled={busy} onClick={() => void restore()}>
+              {restoring ? c.checking : c.restore}
+            </button>
+          </div>
+
+          <p className="mt-5 text-xs text-ink-faint leading-relaxed text-center">
+            {onFree ? c.approvalText : c.parent}
+          </p>
+          {!onFree && (deletion === "open" && unlocked ? (
             <DeleteAccountCard user={user} />
           ) : (
             <button

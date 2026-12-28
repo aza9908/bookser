@@ -145,7 +145,7 @@ function AppContent({ launchStory, replay }: { launchStory: ReactNode; replay: (
             <Route path="/read/:bookId"><ReadingPage /></Route>
             <Route path="/math"><Redirect to={shelf} /></Route>
             <Route path="/arena"><Suspense fallback={<ChildSkeleton cards={2} />}><ArenaPage /></Suspense></Route>
-            <Route path="/dashboard" component={DashboardPage} />
+            <Route path="/dashboard"><DashboardPage subscribed={isIOSApp && access === "subscribed"} /></Route>
             <Route path="/credits"><Suspense fallback={null}><CreditsPage /></Suspense></Route>
             <Route><Redirect to="/profiles" /></Route>
           </Switch>}

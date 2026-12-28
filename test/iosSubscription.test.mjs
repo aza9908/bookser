@@ -19,6 +19,9 @@ const stubs = {
   "./platform": "export const isIOSApp = fixture.ios",
   "@/lib/platform": "export const isIOSApp = fixture.ios",
   "@/components/ParentAccess": "export const useParentAccess = () => ({ unlocked: false, captureApproval: () => () => false })",
+  "@/shyrak/Bookser": 'export const Bookser = () => "mascot"',
+  "@/assets/objects/book.webp": 'export default "/book.webp"',
+  "./ParentHome.css": "",
   "@/components/ParentGate": "export const ParentGate = () => null",
   "@/components/DeleteAccountCard": "export const DeleteAccountCard = () => null",
 };
