@@ -23,13 +23,13 @@ test("More keeps the live font sample, both size limits and familiar actions in 
     const ui = READER_COPY[language];
     const render = (fontSize, open = true) => renderToStaticMarkup(createElement(ReaderMore, {
       language, ui, open, fontSize, spoken: true, title: "Алдаркөсе", bookLanguage: "kk",
-      pageNav: createElement("nav", null, ui.listen), talk: () => {}, showSource: () => {},
-      tools: createElement("button", null, ui.words), dark: false, toggleTheme: () => {},
+      restart: () => {}, read: () => {}, talk: () => {}, showSource: () => {},
+      tools: createElement("nav", null, ui.words), dark: false, toggleTheme: () => {},
     }));
     for (const size of [TYPE_MIN, 24, TYPE_MAX]) {
       const menu = render(size);
       assert.ok(menu.includes('lang="' + language + '"') && menu.includes('lang="kk" title="Алдаркөсе"'));
-      for (const label of [ui.close, ui.controls, ui.typeSize, ui.fontSize, ui.theme.dark, ui.listen, ui.words, ui.source]) {
+      for (const label of [ui.close, ui.controls, ui.typeSize, ui.fontSize, ui.theme.dark, ui.words, ui.source]) {
         assert.ok(menu.includes(label), language + " " + label);
       }
       for (const icon of ["book", "talk", "voice", "theme"]) assert.ok(menu.includes('data-icon="' + icon + '"'));

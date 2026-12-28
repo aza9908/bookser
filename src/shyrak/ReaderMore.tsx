@@ -1,21 +1,20 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { BookOpen, ChevronDown, MessageCircle, Minus, Moon, Plus, Sun, Trophy, Volume2, VolumeX, X } from "lucide-react";
+import { BookOpen, MessageCircle, Minus, Moon, Plus, RotateCcw, Sun, Volume2, VolumeX, X } from "lucide-react";
 import { TYPE_MAX, TYPE_MIN } from "@/lib/readerSettings";
 import type { Language } from "@/lib/types";
 import type { ReaderCopy } from "@/lib/readerCopy";
 import { SHYRAK_COPY } from "./copy";
 
 const labels = {
-  ru: { read: "Текст", chat: "Чат", voice: "Голос", day: "День", night: "Ночь", progress: "Успехи и маркет" },
-  kk: { read: "Мәтін", chat: "Чат", voice: "Дауыс", day: "Күн", night: "Түн", progress: "Жетістіктер мен дүкен" },
-  en: { read: "Text", chat: "Chat", voice: "Voice", day: "Day", night: "Night", progress: "Progress & market" },
+  ru: { chat: "Поговорить", voice: "Голос", day: "День", night: "Ночь", restart: "Сначала" },
+  kk: { chat: "Сөйлесу", voice: "Дауыс", day: "Күн", night: "Түн", restart: "Басынан" },
+  en: { chat: "Talk", voice: "Voice", day: "Day", night: "Night", restart: "Start over" },
 };
 
 interface Props {
   open: boolean; close: () => void; language: Language; ui: ReaderCopy;
   title: string; bookLanguage: Language; fontSize: number; adjustType: (delta: number) => void;
-  pageNav: ReactNode; tools?: ReactNode; dark: boolean; toggleTheme: () => void; children: ReactNode;
-  read: () => void; talk?: () => void; spoken: boolean; toggleVoice: () => void; showSource?: () => void;
+  tools?: ReactNode; dark: boolean; toggleTheme: () => void; restart?: () => void; read: () => void; talk?: () => void; spoken: boolean; toggleVoice: () => void; showSource?: () => void;
 }
 
 /** The reading controls stay in the same place as the passage resizes. */
@@ -54,12 +53,11 @@ export function ReaderMore(p: Props) {
         <span aria-hidden="true">A</span><Plus size={18} strokeWidth={3} aria-hidden="true" />
       </button>
     </div>
-    {p.pageNav}
     {p.tools}
     <div className="sh-more-modes">
-      <button type="button" data-icon="book" aria-label={c.readMode} title={c.readMode} onClick={p.read}>
-        <BookOpen aria-hidden="true" />{short.read}
-      </button>
+      {p.restart && <button type="button" data-icon="book" onClick={() => { p.read(); p.restart?.(); }}>
+        <RotateCcw aria-hidden="true" />{short.restart}
+      </button>}
       {p.talk && <button type="button" data-icon="talk" aria-label={c.talkMode} title={c.talkMode} onClick={p.talk}>
         <MessageCircle aria-hidden="true" />{short.chat}
       </button>}
@@ -72,10 +70,6 @@ export function ReaderMore(p: Props) {
         {p.dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}{p.dark ? short.day : short.night}
       </button>
     </div>
-    <details className="sh-more-progress">
-      <summary><Trophy size={19} aria-hidden="true" />{short.progress}<ChevronDown size={18} aria-hidden="true" /></summary>
-      {p.children}
-    </details>
     {p.showSource && <button type="button" className="reader-credit sh-more-link" aria-haspopup="dialog" onClick={p.showSource}>{p.ui.source}</button>}
   </div>;
 }

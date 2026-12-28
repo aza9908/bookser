@@ -9,6 +9,7 @@ import { ChildBar, ChildSkeleton, ChildTabBar, ReaderUnavailable, useReader, Chi
 import { BookserIcon } from "@/components/BookserIcon";
 import { RewardSheet, useRewardMoment } from "@/components/RewardSheet";
 import { useGuidePreferences } from "@/components/GuidePreferences";
+import { shyrakShell } from "@/lib/shell";
 
 export default function ProgressPage() {
   const profileId = new URLSearchParams(useSearch()).get("profile") ?? "";
@@ -32,8 +33,7 @@ export default function ProgressPage() {
   const daysRead = week.filter(d => d.read).length;
   const todayKey = dayKey(now);
 
-  return <main lang={language} className="world-shell child-shell progress-shell">
-    <ChildBar profile={profile} />
+  const page = <>
     <ChildTitle id="progress-title" title={c.title} lead={c.lead} mood="celebrate" />
 
     <dl className="kid-stats">
@@ -78,7 +78,8 @@ export default function ProgressPage() {
         })}
       </ul>
     </section>
-    <ChildTabBar profileId={profile.id} current="progress" />
-    <RewardSheet reward={reward} onClose={closeReward} />
-  </main>;
+  </>;
+  const rest = <><ChildTabBar profileId={profile.id} current="progress" /><RewardSheet reward={reward} onClose={closeReward} /></>;
+  if (shyrakShell) return <main lang={language} className="wy wy-place"><ChildBar profile={profile} /><div className="wy-page progress-shell">{page}</div>{rest}</main>;
+  return <main lang={language} className="world-shell child-shell progress-shell"><ChildBar profile={profile} />{page}{rest}</main>;
 }

@@ -8,6 +8,7 @@ import { transformSync } from "esbuild";
 import * as gate from "../src/lib/parentGate.ts";
 import { gateCopy } from "../src/lib/parentCopy.ts";
 import { READER_COPY } from "../src/lib/readerCopy.ts";
+import { PATH_COPY } from "../src/path/copy.ts";
 
 const element = (type,props)=>({type,props});
 const jsx = {jsx:element,jsxs:element,Fragment:"fragment"};
@@ -49,7 +50,8 @@ function find(node, match) {
   return match(node.props) ? node.props : find(node.props.children,match);
 }
 
-for (const language of ["ru","kk","en"]) test(language + ": import and sharing require separate PINs, share needs a single fresh tap",async()=>{
+// The lock is drawn twice: the campfire page of the clear path and the classic sheet. The rules are one.
+for (const shyrakShell of [true, false]) for (const language of ["ru","kk","en"]) test(language + (shyrakShell ? "" : " (classic)") + ": import and sharing require separate PINs, share needs a single fresh tap",async()=>{
   const calls = [];
   const listeners = {};
   const events = {addEventListener:(name,fn)=>listeners[name]=fn,removeEventListener:name=>delete listeners[name]};
@@ -63,7 +65,8 @@ for (const language of ["ru","kk","en"]) test(language + ": import and sharing r
   const deps = {
     "./ParentAccess":{useParentAccess:()=>parent},"./GuidePreferences":{useGuidePreferences:()=>({language})},
     "./Toast":{useToast:()=>()=>{}},"@/lib/auth":{hasParentSignIn:()=>false},
-    "@/lib/parentBiometric":{hasBiometric:()=>false},
+    "@/lib/parentBiometric":{hasBiometric:()=>false}, "@/lib/shell":{shyrakShell},
+    "@/path/parts":{usePath:()=>({language,t:PATH_COPY[language]}),Back:"back",CodePad:"pad",LanguagePills:"languages"},
   };
   async function unlock(action,purpose,code="2580") {
     const input=find(action.render(),p=>p.purpose===purpose);
@@ -72,7 +75,7 @@ for (const language of ["ru","kk","en"]) test(language + ": import and sharing r
     const pin=component("ParentGate",input,{...deps,"@/lib/parentGate":{...gate,
       hashPin:(...args)=>(digest=gate.hashPin(...args)),
     }},context);
-    const digit = d=>find(pin.render(),p=>p.children===d).onClick();
+    const digit = d=>shyrakShell ? find(pin.render(),p=>p.onDigit).onDigit(d) : find(pin.render(),p=>p.children===d).onClick();
     for (const d of code) digit(d);
     assert.ok(digest);
     await digest;

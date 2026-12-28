@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { WebUpdate } from "./components/WebUpdate";
-import { Route, Switch, Redirect, useLocation } from "wouter";
+import { Route, Switch, Redirect, useLocation, useSearch } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { useSubscription } from "@/hooks/useSubscription";
 import { isIOSApp, isNativeApp } from "@/lib/platform";
@@ -29,12 +29,22 @@ import { markChildArea } from "@/lib/appearance";
 import { WordTooltip } from "@/shyrak/WordTooltip";
 import IntroStory from "@/shyrak/IntroStory";
 import { markIntroSeen, startWithIntro } from "@/shyrak/state";
+import "@/lib/install";
+import { Opening } from "@/path/parts";
+import { Setup } from "@/path/Setup";
+import { SignIn } from "@/path/SignIn";
+import WhoPage from "@/path/Who";
 
+// The clear path (src/path): sign-in, child, code, first phrase, then home, books and rewards.
+const HelloPage = lazy(() => import("@/path/Hello"));
+const SavePage = lazy(() => import("@/path/Save"));
 const CreditsPage = lazy(() => import("@/pages/CreditsPage"));
 // The child's tabs beside the library load on first visit; the skeleton keeps their shape meanwhile.
 // The default campfire shell draws its own home (src/shyrak); VITE_SHELL=classic keeps the old one.
-const HomePage = lazy(() => shyrakShell ? import("@/shyrak/ShyrakHome") : import("@/pages/HomePage"));
-const HeroesPage = lazy(() => import("@/pages/HeroesPage"));
+const HomePage = lazy(() => shyrakShell ? import("@/path/Home") : import("@/pages/HomePage"));
+const BooksPage = lazy(() => import("@/path/Books"));
+const HeroesPage = lazy(() => shyrakShell ? import("@/path/Rewards") : import("@/pages/HeroesPage"));
+const ParentsPage = lazy(() => import("@/path/Parents"));
 const ProgressPage = lazy(() => import("@/pages/ProgressPage"));
 const ArenaPage = lazy(() => import("@/pages/ReadingArena"));
 // Listening to Bookser or reading alone: a light page, loaded the first time a child picks it.
@@ -48,7 +58,19 @@ const BookModePage = lazy(() => import("@/pages/BookModePage"));
 function SignInParentStep({ signedIn, children, replay }: { signedIn: boolean; children: ReactNode; replay: () => void }) {
   const { profiles } = useFamilyReaders();
   const { access } = useParentAccess();
+  const auth = useAuth();
+  const [path] = useLocation();
+  const { reload } = useParentAccess();
+  const named = new URLSearchParams(useSearch()).has("profile");
   if (isIOSApp) return <InternalSession replay={replay}>{children}</InternalSession>;
+  if (shyrakShell) {
+    if (signedIn && access === null) return <Opening failed onRetry={reload} />;
+    if (profiles === null || (signedIn && access === undefined)) return <Opening />;
+    // No child yet: two short steps for the parent, or straight to reading for a guest.
+    // (An address that names a child is past those steps, even while the list of children is still on its way.)
+    if (!profiles.length && !named && !/^\/(hello|credits|start)/.test(path)) return <Setup auth={auth} />;
+    return <>{children}</>;
+  }
   if (signedIn && access === null) return <ParentGate purpose="setup" />;
   if (signedIn && (access === undefined || profiles === null)) return <ReaderWelcome />;
   if (needsSetupAtSignIn({ signedIn, pinHash: access?.pinHash, profileCount: profiles?.length ?? null })) {
@@ -73,6 +95,9 @@ export default function App() {
     : <AppContent launchStory={launch && (path === "/" || (isIOSApp && path === "/index.html")) ? story : null}
         replay={() => navigate("/intro")} />}</GuidePreferences>;
 }
+
+/** What stands in for a menu page while its code loads. */
+const place = (cards: number) => shyrakShell ? <Opening /> : <ChildSkeleton cards={cards} />;
 
 /** Child screens get the campfire look in the default shell; the landing and parent area keep theirs. */
 function ShellTheme() {
@@ -99,8 +124,8 @@ function AppContent({ launchStory, replay }: { launchStory: ReactNode; replay: (
   // Keep the ordinary welcome screen mounted during sign-in. Deep links
   // show only public chrome until the account and entitlement are known.
   const pending = loading || !!destination || access === "checking";
-  const atWelcome = window.location.pathname === "/" || (isIOSApp && window.location.pathname === "/index.html");
-  if (pending && (user || destination || !atWelcome)) return <ReaderWelcome />;
+  const atWelcome = ["/", "/start"].includes(window.location.pathname) || (isIOSApp && window.location.pathname === "/index.html");
+  if (pending && (user || destination || !atWelcome)) return shyrakShell ? <Opening /> : <ReaderWelcome />;
 
   if (!pending && window.location.pathname === transferPath && [bookserOrigin, "https://" + oldBookserHost].includes(window.location.origin)) {
     return LOCAL_DATA ? <LocalGuestTransferPage /> : <GuestTransferPage user={user} />;
@@ -117,21 +142,24 @@ function AppContent({ launchStory, replay }: { launchStory: ReactNode; replay: (
         <FamilyReaders uid={user.uid}>
           <SignInParentStep signedIn={!user.isAnonymous} replay={replay}>
           <Switch>
-            <Route path="/profiles" component={ProfileSelectPage} />
-            <Route path="/home"><Suspense fallback={<ChildSkeleton cards={3} />}><HomePage /></Suspense></Route>
-            <Route path="/library" component={LibraryPage} />
-            <Route path="/heroes"><Suspense fallback={<ChildSkeleton cards={2} />}><HeroesPage /></Suspense></Route>
+            <Route path="/profiles" component={shyrakShell ? WhoPage : ProfileSelectPage} />
+            {shyrakShell && <Route path="/start"><StartPage auth={auth} /></Route>}
+            {shyrakShell && <Route path="/hello"><Suspense fallback={<Opening />}><HelloPage /></Suspense></Route>}
+            {shyrakShell && <Route path="/save"><Suspense fallback={<Opening />}>{user.isAnonymous ? <SavePage /> : <Redirect to="/profiles" replace />}</Suspense></Route>}
+            <Route path="/home"><Suspense fallback={place(3)}><HomePage /></Suspense></Route>
+            <Route path="/library">{shyrakShell ? <Suspense fallback={place(2)}><BooksPage /></Suspense> : <LibraryPage />}</Route>
+            <Route path="/heroes"><Suspense fallback={place(2)}><HeroesPage /></Suspense></Route>
             <Route path="/progress"><Suspense fallback={<ChildSkeleton cards={3} />}><ProgressPage /></Suspense></Route>
             <Route path="/read/:bookId/:mode"><Suspense fallback={<ChildSkeleton cards={1} />}><BookModePage /></Suspense></Route>
             <Route path="/read/:bookId" component={ReadingPage} />
             <Route path="/math"><Redirect to={shelf} /></Route>
             <Route path="/arena"><Suspense fallback={<ChildSkeleton cards={2} />}><ArenaPage /></Suspense></Route>
-            <Route path="/dashboard" component={DashboardPage} />
+            <Route path="/dashboard">{shyrakShell ? <Suspense fallback={<Opening />}><ParentsPage /></Suspense> : <DashboardPage />}</Route>
             <Route path="/credits"><Suspense fallback={null}><CreditsPage /></Suspense></Route>
             <Route><Redirect to="/profiles" /></Route>
           </Switch>
           </SignInParentStep>
-          {!isNativeApp && <InstallPrompt />}
+          {!isNativeApp && !shyrakShell && <InstallPrompt />}
         </FamilyReaders>
         </ParentAccessProvider>
       ) : (
@@ -139,4 +167,18 @@ function AppContent({ launchStory, replay }: { launchStory: ReactNode; replay: (
       )}
     </ToastProvider>
   );
+}
+
+/** A guest at the sign-in screen: from the parents' door, or one step back from the first phrase. */
+function StartPage({ auth }: { auth: ReturnType<typeof useAuth> }) {
+  const params = new URLSearchParams(useSearch());
+  const [, navigate] = useLocation();
+  const { profiles } = useFamilyReaders();
+  if (!auth.user?.isAnonymous) return <Redirect to="/profiles" replace />;
+  const parents = params.get("for") === "parents";
+  const reader = profiles?.find(p => p.id === params.get("profile"));
+  // «Попробовать без входа» was just tapped: straight on to reading, never the same screen twice.
+  if (!parents && !reader) return <Redirect to="/profiles" replace />;
+  const on = () => navigate(reader ? "/hello?step=read&profile=" + encodeURIComponent(reader.id) : "/profiles");
+  return <SignIn auth={auth} reason={parents ? "parents" : "start"} guestProfile={reader?.id} onBack={parents ? on : undefined} onGuest={on} />;
 }

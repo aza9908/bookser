@@ -622,6 +622,23 @@ always browser cache; hard-refresh).
   state at five sizes with the full report (small targets, clipped labels, stacked buttons too).
   Both use `test/fixtures/localApp.mjs` after the local-data build; `CHROME=/usr/bin/google-chrome` locally.
 
+## The clear path (2026-12-28, `src/path/`)
+
+The default shell's screens from the front page to the parents' page are one set: `Front` (landing), `SignIn`,
+`Setup` (child, code), `Hello` (companion, first phrase), `Finish` (coins), `Tour` (menu walk), `Home`, `Books`,
+`Rewards`, `Who`, `Save` (a guest keeps the coins), `Parents`. All words are in `copy.ts` (ru/kk/en), all styles under
+`.wy-*` (`path.css`, `places.css`, `parents.css`, `front.css`, `reader.css`). The classic shell keeps the old pages.
+- One «Назад» (`Back`) in one place on every screen; a menu of three (Дом, Книги, Награды), below on touch, on top with a mouse.
+- Coins are paid page by page on the server as before but shown ONCE, on `Finish`, right after the last word
+  (`endTale` in `ReadingPage`). Nothing interrupts a tale; retelling and questions come after the coins, by choice.
+- The parent sees the code while making it up, so it is typed once; forgotten means signing in again. Only a family
+  without an account has a recovery question.
+- `auth/logout` drops every family of the browser: never offer a guest to sign out. A guest's reader is copied to the
+  parent's account by `guestReader.ts` through the ordinary store.
+- No school, no classes, no "download" banners: one install row in the parents' page (`install.ts`).
+- `test/clearPath.browser.mjs` walks the whole way (parent, return, guest, whose coins): run it after any change here,
+  `SHOTS=/dir SIZES=390x844,820x1180,1440x900`.
+
 ## Verifying work
 
 ```bash

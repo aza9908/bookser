@@ -1,0 +1,46 @@
+/* The reading page in the clear path: «Назад», the title and the wallet on top; the picture carries the two page
+   arrows; «Ещё», one big button and «Слушать» at the bottom. The words, the cursor and the scrolling are the
+   reader's own (shyrak/reader.css). */
+.sh-hud.sh-reader-hud { grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px clamp(8px, 2.2vw, 22px); }
+.sh-reader-hud .wy-back { --w-font: var(--sh-ui); }
+.sh-reader-hud .sh-coin-medallion { width: clamp(52px, 6vw, 62px); }
+@media (max-width: 430px) {
+  .sh-reader-hud .wy-back { height: 48px; padding-inline-end: 14px; gap: 8px; font-size: 16px; }
+  .sh-reader-hud .wy-back > i { width: 35px; height: 35px; }
+}
+@media (max-width: 345px) { .sh-reader-hud .wy-back { padding-inline-end: 5px; font-size: 0; gap: 0; } }
+.sh-reader-progress { height: 8px; }
+
+.sh-page-turns.wy-turns {
+  grid-area: 1 / 1 / 2 / 3; z-index: 3; align-self: center; display: flex; justify-content: space-between; width: 100%; padding: 0 8px;
+  pointer-events: none; background: none; border: 0; box-shadow: none;
+}
+.wy-turns .sh-edge {
+  pointer-events: auto; width: 48px; height: 48px; border-radius: 50%; border: 2px solid #c8923a; color: #3a2414;
+  background: #fffaf0e8; box-shadow: 0 3px 8px #3a241444;
+}
+.wy-turns .sh-edge:disabled { visibility: hidden; }
+.wy-turns .sh-edge-next[data-ready] { background: linear-gradient(#ffdf77, #ffab27); }
+@supports not (grid-template-rows: subgrid) { .sh-page-turns.wy-turns { grid-area: 1 / 1 / 2 / 3; } }
+.sh-reader-scene { position: relative; }
+
+.sh-reader-actions .wy-listen svg { color: var(--sh-orange); }
+.sh-reader-actions .wy-listen[aria-pressed="true"] { border-color: var(--sh-copper); }
+.sh-reader-actions .wy-listen:disabled { opacity: .5; }
+
+/* The painted scene keeps its own 3:2 frame: no white bars on an iPad or a Mac. */
+@media (min-width: 670px) and (orientation: portrait) {
+  .sh-reader-shell .sh-reader-scene { --art-height: clamp(220px, min(56vw, var(--available) * .5, var(--available) - var(--lines) - 90px), 520px); }
+  .sh-reader-shell .sh-reader-scene .reader-picture { width: auto; max-width: 100%; justify-self: center; aspect-ratio: 3 / 2; }
+  .sh-page-turns.wy-turns { width: min(100%, calc(var(--art-height) * 1.5)); justify-self: center; }
+  .sh-reader-actions, .sh-reader-feedback { max-width: 720px; }
+  .sh-reader-actions .sh-more-toggle, html[data-shell="shyrak"] .reader-shell.sh-reader-shell .sh-reader-mic :is(.reader-go, .reader-pause) { min-height: 68px; font-size: 20px; }
+  .sh-reader-actions .sh-more-toggle { font-size: 16px; }
+}
+@media (orientation: landscape) and (min-width: 480px) {
+  .sh-reader-shell .sh-reader-scene { align-content: center; grid-template-rows: auto auto; }
+  .sh-reader-shell .sh-reader-scene .reader-picture { height: auto; aspect-ratio: 3 / 2; max-height: calc(var(--available) - 24px); width: min(100%, calc((var(--available) - 24px) * 1.5)); justify-self: center; }
+}
+/* No box behind the words in the night look: the page is one calm surface. */
+html[data-shell="shyrak"][data-child].dark .reader-shell.sh-reader-shell .sh-reader-page .reading-canvas { background: none; box-shadow: none; border: 0; }
+.sh-reader-shell .sh-more-menu .sh-more-modes [data-icon="book"] svg { color: var(--mode-ink); }

@@ -1,6 +1,9 @@
 import { useEffect, useMemo } from "react";
 import { useLocation, useSearch } from "wouter";
 import { SectionHeader } from "@/components/RoomControls";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { shyrakShell } from "@/lib/shell";
+import { PageBar } from "@/path/parts";
 import { LanguageMark } from "@/components/BookserIcon";
 import { BAND_LABEL, AGE_BANDS, type AgeBand } from "@/lib/readingLevel";
 import { LANGUAGES, type BookSource, type Language } from "@/lib/types";
@@ -60,7 +63,8 @@ export default function CreditsPage() {
 
   return (
     <main lang={language} className="section-shell credits-shell">
-      <SectionHeader title={PARENT_COPY[language].credits} onBack={back} />
+      {shyrakShell ? <PageBar title={PARENT_COPY[language].credits} back={back}><ThemeToggle /></PageBar>
+        : <SectionHeader title={PARENT_COPY[language].credits} onBack={back} />}
       <section className="card p-4 space-y-2 credits-intro">
         <p>{c.intro}</p>
         <p>{c.notes}</p>

@@ -23,7 +23,7 @@ export function GuidePreferences({ children }: { children: ReactNode }) {
   }, []);
   function update(next: Preferences) {
     setValue(next);
-    try { localStorage.setItem(preferenceKey, JSON.stringify(next)); } catch { /* Use this session. */ }
+    try { localStorage.setItem(preferenceKey, JSON.stringify({ ...next, warmupChosen: true })); } catch { /* Use this session. */ }
   }
   return (
     <GuideSettingsContext.Provider value={{

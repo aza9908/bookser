@@ -15,7 +15,7 @@ const languages = process.argv.slice(2).length ? process.argv.slice(2) : Object.
 const h = await start();
 try { for (const language of languages) {
   const book = BOOKS[language];
-  const { page, context } = await h.open({ width: WIDTH, height: HEIGHT, scale: 480 / WIDTH, reducedMotion: "reduce", dark: true, prefs: { language, spoken: false, effects: false, warmup: false } });
+  const { page, context } = await h.open({ width: WIDTH, height: HEIGHT, scale: 480 / WIDTH, reducedMotion: "reduce", dark: false, prefs: { language, spoken: false, effects: false, warmup: false } });
   await context.addInitScript(() => {
     localStorage.setItem("bookser.onboarding", "off");
     localStorage.setItem("bookser.type.kid.6-7", "20");

@@ -27,13 +27,14 @@ export function SectionHeader({ title, onBack }: { title: string; onBack: () => 
 
 // These sheets are often opened from a menu that has already unmounted.
 // Restore focus to the opener when it still exists, or the control for that sheet.
-export function RoomSheet({ title, onClose, children, className = "", returnFocus }: {
-  title: string; onClose?: () => void; children: ReactNode; className?: string; returnFocus?: string;
+// `page` gives the same dialog the whole screen (the parent code of the clear path).
+export function RoomSheet({ title, onClose, children, className = "", returnFocus, page = false }: {
+  title: string; onClose?: () => void; children: ReactNode; className?: string; returnFocus?: string; page?: boolean;
 }) {
   const opener = useRef<HTMLElement | null>(null);
   return <Dialog.Root open onOpenChange={open => { if (!open) onClose?.(); }}>
-    <Dialog.Portal><Dialog.Overlay className="room-scrim" />
-      <Dialog.Content ref={sheetOrigin} className={`room-sheet content-sheet ${className}`} aria-describedby={undefined}
+    <Dialog.Portal>{!page && <Dialog.Overlay className="room-scrim" />}
+      <Dialog.Content ref={page ? undefined : sheetOrigin} className={page ? className : `room-sheet content-sheet ${className}`} aria-describedby={undefined}
         onEscapeKeyDown={event => { if (!onClose) event.preventDefault(); }}
         onInteractOutside={event => { if (!onClose) event.preventDefault(); }}
         onOpenAutoFocus={event => {

@@ -3,7 +3,7 @@
  * showing a sample from the child's bookshelf and three benefits, then features and parents' questions.
  */
 import { Fragment, lazy, Suspense, useState, type ReactNode } from "react";
-import { ArrowDown, BookA, Bookmark, ChevronDown, ChevronLeft, Coins, Ear, Flame, MessageCircle, Mic, Moon, Settings2, Sun, Volume2, Languages, FileBarChart2, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowDown, ArrowRight, BookA, Bookmark, ChevronDown, ChevronLeft, Coins, Ear, Flame, MessageCircle, Mic, Moon, Settings2, Sun, Volume2, Languages, FileBarChart2, ZoomIn, ZoomOut } from "lucide-react";
 import { LANDING } from "@/lib/landingCopy";
 import { GUIDE_PANEL_COPY, GUIDE_SETTINGS_COPY, PAGE_REWARDS_COPY, READER_COPY, WORD_HELP_COPY } from "@/lib/readerCopy";
 import { ReaderTitle } from "./ReaderTitle";
@@ -97,7 +97,7 @@ export function LandingHero({ language, onStart, appleMark, onPreview }: { langu
       <h2 id="landing-title" className="landing-title">{c.title}</h2>
       <p className="landing-lead">{c.lead}</p>
       <div className="landing-actions">
-        <button type="button" className="world-primary landing-cta" onClick={onStart}>{c.cta}<ArrowDown size={22} strokeWidth={2.6} aria-hidden="true" /></button>
+        <button type="button" className="world-primary landing-cta" onClick={onStart}>{c.cta}{shyrakShell ? <ArrowRight size={22} strokeWidth={2.6} aria-hidden="true" /> : <ArrowDown size={22} strokeWidth={2.6} aria-hidden="true" />}</button>
         <button type="button" className="landing-store" disabled aria-disabled="true">
           {appleMark}<span><small>{c.storeSoon}</small>{c.store}</span>
         </button>

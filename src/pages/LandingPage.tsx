@@ -18,6 +18,10 @@ import { AppleAppHint, AppleMark, ProviderButtons, TelegramButton } from "@/comp
 import { useAppleSignIn } from "@/hooks/useAppleSignIn";
 import { LandingHero, LandingMore } from "@/components/LandingHero";
 import { LANDING } from "@/lib/landingCopy";
+import { useLocation } from "wouter";
+import { shyrakShell } from "@/lib/shell";
+import { SignIn } from "@/path/SignIn";
+import Front from "@/path/Front";
 
 const labels = {
   ru: {
@@ -52,7 +56,16 @@ const labels = {
   },
 };
 
-export default function LandingPage({ auth, replay }: { auth: ReturnType<typeof useAuth>; replay: () => void }) {
+/** The front door. In the campfire shell the site tells about Bookser and one button leads to the sign-in screen
+ *  (/start); in an app the sign-in screen is the front door itself. */
+export default function LandingPage(props: { auth: ReturnType<typeof useAuth>; replay: () => void }) {
+  const [path, navigate] = useLocation();
+  if (!shyrakShell) return <ClassicLanding {...props} />;
+  if (isNativeApp || path === "/start") return <SignIn auth={props.auth} onBack={isNativeApp ? props.replay : () => navigate("/")} onGuest={() => void props.auth.loginAsGuest()} />;
+  return <Front replay={props.replay} />;
+}
+
+function ClassicLanding({ auth, replay }: { auth: ReturnType<typeof useAuth>; replay: () => void }) {
   const { login, loginAsGuest, error } = auth;
   // The direct account picker can start while Bookser checks the session.
   // Guest creation and redirects still wait for that check.

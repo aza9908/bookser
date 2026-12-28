@@ -1,0 +1,68 @@
+/* The golden Bookser Pro card (the same card as in the iPhone app's parent area). The gold is always gold,
+   by day and by night, so its ink is always dark. */
+.bp-slot { --bp-font: var(--w-font, system-ui, sans-serif); --bp-display: var(--sh-slab, "Roboto Slab", Georgia, serif); font: 600 1rem/1.45 var(--bp-font); }
+.bp-slot, .bp-slot * { box-sizing: border-box; }
+.bp-card { cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+.bp-slot { width:100%; container-type:inline-size; margin:0 auto; }
+.bp-slot .bp-card {
+  display:block; width:100%; position:relative; isolation:isolate; overflow:hidden; text-align:left;
+  padding:24px; padding:clamp(18px,5.6cqi,34px); border-radius:clamp(22px,5.3cqi,30px);
+  border:1px solid #dfa742; color:#3e210d; font:inherit; appearance:none;
+  background:
+    radial-gradient(ellipse 37% 61% at 78% 44%,#ffefa5 0%,transparent 80%),
+    linear-gradient(112deg,#ffdf88 0%,#fff1bc 24%,#ffdb75 53%,#f6ad34 85%,#eb8928 110%);
+  box-shadow:inset 0 2px 1px #fff9dbaa,inset 0 -3px 6px #9e530b26,0 3px 0 #c28732,0 12px 24px -11px #99591156;
+  transition:box-shadow .2s,translate .2s;
+}
+.bp-card::after { content:""; position:absolute; inset:6px; border-radius:clamp(16px,4.2cqi,24px); border:1px solid #fff8cd9c; pointer-events:none; }
+.bp-copy { position:relative; z-index:1; display:flex; flex-direction:column; align-items:flex-start; width:62%; }
+.bp-label { color:#71400d; display:flex; align-items:center; gap:6px; text-transform:uppercase; font-weight:800; font-size:clamp(.63rem,2.6cqi,.75rem); letter-spacing:.085em; }
+.bp-label svg { flex:none; fill:#ffc341; stroke-width:2.25; }
+.bp-title { display:block; font:700 clamp(1.7rem,8.45cqi,2.95rem)/1.12 var(--bp-display); letter-spacing:-.05em; margin:.24em 0; color:#351c0d; text-shadow:0 1px #fff7d288; }
+.bp-summary { display:block; max-width:32ch; font-size:clamp(.88rem,3.65cqi,1.05rem); font-weight:600; color:#593512; line-height:1.43; text-wrap:balance; }
+.bp-action {
+  display:inline-flex; align-items:center; justify-content:center; gap:12px; margin-top:clamp(16px,4cqi,24px); min-height:44px;
+  padding:10px clamp(15px,4cqi,24px); border:1px solid #40240d; border-radius:999px; background:linear-gradient(#4b2b18,#30190e);
+  color:#fff5d8; font-size:clamp(.9rem,3.2cqi,1rem); font-weight:700; box-shadow:inset 0 1px #ffffff2e,0 3px 7px #371d1333;
+}
+.bp-action svg { flex:none; transition:transform .22s; }
+.bp-forest { position:absolute; bottom:0; left:0; width:100%; height:100%; mask-image:linear-gradient(90deg,transparent 18%,#0002 43%,#000b 78%,#000 100%); }
+.bp-art {
+  container-type:size; width:35%; max-width:190px; height:92%; position:absolute; right:4.1%; top:4%; pointer-events:none;
+  display:flex; align-items:center; justify-content:center;
+}
+.bp-art::before, .bp-orbit {
+  position:absolute; content:""; width:122%; aspect-ratio:1; border-radius:50%; border:1px solid #fff7ce87;
+  background:radial-gradient(ellipse,#fffec17a 0%,#fff7d730 60%,transparent 75%);
+}
+.bp-orbit { width:142%; border:1px dashed #fff4b581; background:transparent; transform:rotate(-12deg); }
+.bp-hero { display:block; position:absolute; width:76%; max-width:122px; width:min(79%,49cqh); bottom:43%; line-height:0; filter:drop-shadow(0 6px 10px #b25a0366); }
+.bp-art .bp-book { position:absolute; top:47%; width:90%; max-width:150px; width:min(96%,59cqh); height:auto; filter:drop-shadow(0 7px 6px #73380966); }
+.bp-art i { position:absolute; width:11%; aspect-ratio:1; background:#fffbe5; clip-path:polygon(50% 0%,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%); }
+.bp-art i:nth-of-type(1) { top:14%; left:10%; }
+.bp-art i:nth-of-type(2) { top:44%; left:-1%; width:7%; }
+.bp-art i:nth-of-type(3) { top:8%; right:9%; width:9%; }
+.bp-art i:nth-of-type(4) { top:35%; right:0; width:14%; }
+@container (max-width:320px) {
+  .bp-copy { width:65%; }
+  .bp-title { font-size:1.57rem; }
+  .bp-summary { font-size:.83rem; }
+  .bp-label { font-size:.57rem; letter-spacing:.04em; gap:4px; }
+  .bp-action { padding-inline:13px; font-size:.86rem; gap:6px; }
+  .bp-art { width:33%; right:3%; }
+}
+@container (min-width:680px) {
+  .bp-copy { width:68%; display:grid; grid-template-columns:1fr auto; gap:0 1rem; }
+  .bp-copy > * { grid-column:1; }
+  .bp-action { grid-column:2; grid-row:1/4; margin:0; align-self:center; }
+  .bp-art { right:5%; }
+  .bp-hero { max-width:100px; }
+  .bp-art .bp-book { max-width:125px; }
+}
+@media(hover:hover) { .bp-card:hover .bp-action svg { transform:translateX(3px); } }
+@media(prefers-reduced-motion:no-preference) {
+  .bp-card:active { translate:0 2px; }
+  .bp-art i { animation:bp-glimmer 2.25s ease-in-out 2 alternate; }
+  .bp-art i:nth-of-type(even) { animation-delay:-2s; }
+  @keyframes bp-glimmer { to { opacity:.42; transform:scale(.67); } }
+}
