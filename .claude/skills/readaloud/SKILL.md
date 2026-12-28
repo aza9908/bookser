@@ -298,6 +298,16 @@ the loser still earns coins.
 bought at any price. Keep them out of the shop: bought-with-savings is available
 to anyone patient, won-in-a-match is not, and that distinction is the reward.
 
+## Older iPhones (iOS 15)
+
+The app promises iOS 15 (iPhone 6s, 7, the first SE). Until 2026-12-29 it was a blank page there: Safari before 16.4 has no
+lookbehind, and one `(?<!…)` anywhere in the bundle stops everything. `src/lib/olderSafari.ts` is the FIRST import of `main.tsx`; it hands
+`RegExp` the nearest expression those phones know (same answers for `.test()`, `test/olderSafari.test.mjs` compares every one). So:
+- a lookbehind may stay only in an expression used through `.test()`; elsewhere write it without one;
+- a newer browser call (`toSorted`, `Object.groupBy`, `Promise.withResolvers`, `OffscreenCanvas`…) needs a check or a line in that file;
+- the PDF worker is a copied file: `vite.config.ts` rewrites its syntax for Safari 15 at build time;
+- container sizes (`cqi`, `cqw`) come after the same size in plain units; a `font:` with `var()` cannot be such a fallback, set `font-size` apart.
+
 ## Native feel on the web
 
 The gap between this and a native app is a handful of perceptual details, not
