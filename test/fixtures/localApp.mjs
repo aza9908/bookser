@@ -84,6 +84,15 @@ export async function start({ books, withOlderReader = false, engine = "chromium
       localStorage.setItem("bookser.theme", dark ? "dark" : "light");
       localStorage.setItem("theme", dark ? "dark" : "light");
     }, { prefs, dark });
+    // Playwright's WebKit has no microphone: a quiet tone stands for it. What was "said" comes from the mocked recogniser.
+    if (engine === "webkit") await context.addInitScript(() => {
+      const getUserMedia = async () => {
+        const audio = new AudioContext(), to = audio.createMediaStreamDestination(), tone = audio.createOscillator(), soft = audio.createGain();
+        soft.gain.value = 0.2; tone.connect(soft).connect(to); tone.start();
+        return to.stream;
+      };
+      Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia, enumerateDevices: async () => [], addEventListener() {}, removeEventListener() {} } });
+    });
     const post = (route, data) => context.request.post(base + "/api/bookser/" + route, { headers: { Origin: base }, data });
     if (!signedOut) {
       const login = await post("auth/exchange", { token: "fixture-guest" });

@@ -2,7 +2,7 @@
 // the first phrase, a tale read aloud, coins at the end of every page, the walk through the menu, books, rewards, the parents' page.
 // Then the ways that go wrong: a guest who wants to keep the coins, a forgotten code, a second child, signing out.
 // Run after the local-data build: VITE_BOOKSER_LOCAL_DATA=1 VITE_TELEGRAM_BOT_ID=1 npx vite build && node test/clearPath.browser.mjs
-// SHOTS=/dir keeps a picture of every step, SIZES=390x844,820x1180 picks the screens.
+// SHOTS=/dir keeps a picture of every step, SIZES=390x844,820x1180 picks the screens, ENGINE=webkit walks it in Safari's engine.
 import assert from "node:assert/strict";
 import { start, base } from "./fixtures/localApp.mjs";
 
@@ -10,7 +10,7 @@ const CODE = "2580";
 const plain = text => text.replace(/[.,!?«»:;…—]/g, " ").replace(/\s+/g, " ").trim();
 const only = process.env.ONLY?.split(",");
 const sizes = (process.env.SIZES || "390x844").split(",").map(size => size.split("x").map(Number));
-const app = await start();
+const app = await start({ engine: process.env.ENGINE ?? "chromium" });
 let failed = 0;
 
 async function family(size, telegramId, run, name) {
