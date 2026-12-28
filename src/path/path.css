@@ -46,6 +46,8 @@ html:not(.dark) .wy:not([data-night]) :is(button, a, input, select, summary):foc
   padding: calc(16px + env(safe-area-inset-top)) max(var(--w-pad), env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left));
 }
 .wy-top > .wy-middle { flex: 1 1 auto; min-width: 0; text-align: center; font: 800 18px/1.2 var(--w-font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The narrowest phones: the title takes two lines, it is never cut. */
+@media (max-width: 350px) { .wy-top > .wy-middle { font-size: 16px; line-height: 1.1; white-space: normal; } }
 .wy-right { display: flex; align-items: center; gap: 10px; margin-inline-start: auto; }
 
 /* The same «Назад» on the pages that keep their own look. */
