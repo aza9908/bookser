@@ -665,6 +665,11 @@ The default shell's screens from the front page to the parents' page are one set
   but only when the newest answer holds every word left on the page exactly and in full (`ReadingFocus.heardToEnd`).
   The marker (`motionTarget`) is not the test: it also moves on half of a word («спаси» for «спасибо»), and a child
   reading by syllables would lose the last word (`test/readingLatency.test.mjs`, three languages).
+- **A room that is never quiet** (2026-12-29): above ~0.012 RMS (a television, a fan, a class; a phone's automatic gain adds to it) the
+  pause detector calls every frame speech, no pause comes, and the last word of a page was never credited: 0 of 20 pages in the room
+  simulation, the reader stood on «Повтори выделенное слово». Now the page's end is told by time there: heard in full and nothing new for
+  0.6 s (`pageEndNoise`), or heard as another word in answers 1.2 s apart (`pageEndMissed`, the child is asked again). 20 of 20, 1.2 s after
+  the voice; a quiet room keeps its 0.7-0.85 s. Only for the last two words of a page, never in the middle; no credit without the word.
 - The parent sees the code while making it up, so it is typed once; forgotten means signing in again. Only a family
   without an account has a recovery question.
 - `auth/logout` drops every family of the browser: never offer a guest to sign out. A guest's reader is copied to the

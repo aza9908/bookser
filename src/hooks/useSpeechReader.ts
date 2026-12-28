@@ -592,9 +592,9 @@ export function useSpeechReader(opts: SpeechReaderOptions): SpeechReaderApi {
         // Only at the very end: everything before the last two words is already verified, so an early
         // close can never cost the reader a word in the middle of the page. The last word itself must have
         // been heard in full: the marker can get there on half of it, and a slow reader needs the usual pause.
-        pageEnding: () => {
+        pageEnding: near => {
           const { cursor, length } = alignerRef.current;
-          return length > 0 && length - cursor <= 2 && focusRef.current.heardToEnd;
+          return length > 0 && length - cursor <= 2 && (!!near || focusRef.current.heardToEnd);
         },
         transcript: (text, final, stablePartial, attempt) => {
           if (wantListeningRef.current && listeningRef.current) return transcriptRef.current(text, final, true, stablePartial, attempt);

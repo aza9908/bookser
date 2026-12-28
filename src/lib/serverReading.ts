@@ -18,7 +18,7 @@ interface ReadingEvents {
   resetHint?: () => void;
   retrying?: () => boolean;
   /** The page's last word has been heard: the phrase may close at once. */
-  pageEnding?: () => boolean;
+  pageEnding?: (near?: boolean) => boolean;
   transcript: (text: string, final: boolean, stablePartial?: boolean, attempt?: ReadingAttempt) => boolean | void;
   failed: (message: string, fallback?: boolean) => void;
   /** Words just heard, not yet verified: shown instantly, never credited (with their audio times). */

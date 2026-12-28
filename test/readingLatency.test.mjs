@@ -622,6 +622,48 @@ test("the page's last word closes the phrase at the pause probe, any other word 
   assert.equal(end.look.samples.length, middle.look.samples.length, "the server hears exactly the same audio");
 });
 
+test("in a room that is never quiet the page's last word ends the phrase by time, and only there", () => {
+  // The voice detector hears "speech" in every frame: a television, a fan, other children. The child stops at 1.2 s.
+  const closesAfter = (ending, { last = "дома", gap = 0 } = {}) => {
+    const audio = new ReadingAudio(RATE, () => false, true);
+    let full = false, busyUntil = 0;
+    audio.pageEnding = near => ending(full, !!near);
+    for (let time = 0; time < 6; time += 0.02) {
+      const look = time >= busyUntil ? audio.snapshot() : undefined;
+      if (look?.final) return { at: look.end, forced: look.utterance.forced };
+      if (look) {
+        const words = [["кот", 0.1], ["спит", 0.5], ...(look.end > 1.2 ? [[last, 0.9]] : [])];
+        full = words.at(-1)[0] === "дома"; busyUntil = time + gap;
+        audio.accept(look, answer(...words), 0.05, () => true);
+      }
+      feed(audio, 0.02);
+    }
+    return undefined;
+  };
+  const heard = closesAfter(full => full);
+  assert.ok(heard && !heard.forced && heard.at > 1.8 && heard.at < 2.6, `heard in full: ${heard?.at}`);
+  const other = closesAfter((full, near) => full || near, { last: "дым" });
+  assert.ok(other && !other.forced && other.at > 2.4 && other.at < 3.6, `heard as another word: ${other?.at}`);
+  const slow = closesAfter((full, near) => full || near, { last: "дым", gap: 3 });
+  assert.ok(!slow || slow.at > 4, `no newer answer yet, the child may still be reading: ${slow?.at}`);
+  assert.equal(closesAfter(() => false), undefined, "in the middle of a page noise never ends a phrase");
+  ReadingAudio.tuning.pageEndNoise = 0;
+  assert.equal(closesAfter(full => full), undefined, "0 is the old rule");
+});
+
+test("a child still reading in a noisy room is never cut off at the page's last two words", () => {
+  const audio = new ReadingAudio(RATE, () => false, true); audio.pageEnding = near => !!near;
+  let closed;
+  for (let time = 0; time < 6 && !closed; time += 0.02) {
+    const look = audio.snapshot();
+    if (look?.final) { closed = look.end; break; }
+    // A long word by syllables: every answer holds a little more of it until 3 s.
+    if (look) audio.accept(look, answer(["и", 0.1], ["рукавичкапотерялась".slice(0, 1 + Math.floor(Math.min(3, look.end) / 0.2)), 0.4]), 0.05, () => false);
+    feed(audio, 0.02);
+  }
+  assert.ok(closed > 4, `closed at ${closed}`);
+});
+
 test("speech resuming before a full pause keeps the cut-word guard and starts with the first new frame", () => {
   for (const gap of [0, .02, .22]) {
     const audio = new ReadingAudio(RATE, () => false, true);
