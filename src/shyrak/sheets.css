@@ -53,6 +53,7 @@ html[data-shell="shyrak"] :is(.guide-settings, .profile-form) .language-choices 
 }
 html[data-shell="shyrak"][data-child] :is(.room-sheet, .content-sheet) :is(h1, h2, h3, .sheet-heading, .font-display) { color: var(--sh-cream); font-family: var(--sh-ui); }
 html[data-shell="shyrak"][data-child] :is(.room-sheet, .content-sheet) :is(p, small, .text-ink-soft, .text-ink-faint, .kid-card-meta) { color: var(--soft-ink); }
+html[data-shell="shyrak"][data-child] :is(.room-sheet, .content-sheet) [aria-pressed="true"] small { color: inherit; }
 
 /* Buttons */
 html[data-shell="shyrak"][data-child] :is(.btn-primary, .world-primary) {

@@ -40,7 +40,8 @@ const PAGE_NUMBER = [
 const SENTENCE_END = /[.!?…:»“”"')]$/u;
 const DASH_START = /^(?:--|[-–—])\s*/u;
 
-const isPageNumber = (line: string) => PAGE_NUMBER.some(pattern => pattern.test(line));
+/** «12», «- 12 -», «стр. 12», «12 из 40». */
+export const isPageNumber = (line: string) => PAGE_NUMBER.some(pattern => pattern.test(line));
 const headerKey = (line: string) => line.replace(/\d+/gu, "").replace(/\s+/gu, " ").trim().toLowerCase();
 
 /** Short lines that repeat on many pages (book or chapter title in the running head). */
@@ -249,6 +250,64 @@ export function prepareTale(raw: string, options: { language?: Language | null; 
   const autoBand = bandForText(text, language);
   const band = options.band ?? autoBand;
   return { language, text, autoBand, band, pages: paginateForBand(text, band), words: countWords(text) };
+}
+
+/**
+ * A whole book is longer than one Bookser book. It is cut between paragraphs into even parts, before a
+ * heading where one is near. A part holds at most `maxWords` words and fits MAX_PAGES pages at its own age band.
+ */
+export function bookParts(text: string, maxWords: number): string[] {
+  const total = countWords(text), whole = prepareTale(text);
+  const limit = Math.min(maxWords, Math.floor(whole.words / Math.max(1, whole.pages.length) * MAX_PAGES * .9));
+  if (total <= maxWords && whole.pages.length <= MAX_PAGES) return [text];
+  const share = Math.ceil(total / Math.ceil(total / (limit * .92)));
+  // One endless paragraph is cut between sentences.
+  const units = text.split(/\n\s*\n/u).map(p => p.trim()).filter(Boolean)
+    .flatMap(p => countWords(p) > share / 4 ? splitSentences(p.replace(/\s+/gu, " ")).flatMap(s => splitLong(s, 200)) : [p]);
+  const heading = (p: string) => p.length < 60 && !/[.!?…:;,»”"—–-]$/u.test(p) && !/^[—–-]/u.test(p);
+  const parts: string[] = [];
+  let part: string[] = [], words = 0;
+  for (const unit of units) {
+    const size = countWords(unit);
+    if (part.length && (words + size > limit || words >= share || (words > share * .8 && heading(unit)))) { parts.push(part.join("\n\n")); part = []; words = 0; }
+    part.push(unit); words += size;
+  }
+  // A few last lines stay with the part before them.
+  if (part.length) {
+    const before = parts[parts.length - 1];
+    if (before && words < share * .15 && countWords(before) + words <= maxWords) parts[parts.length - 1] = before + "\n\n" + part.join("\n\n");
+    else parts.push(part.join("\n\n"));
+  }
+  return parts;
+}
+
+/** The iPhone reads a page line by line, with no empty lines: a heading in capitals and a short last line show where a paragraph ends. */
+function printedParagraphs(lines: string[]): string {
+  if (lines.some(line => !line)) return lines.join("\n");
+  const widths = lines.map(line => line.length).sort((a, b) => a - b), short = (widths[Math.floor(widths.length * .75)] ?? 0) * .85;
+  const capitals = (line: string) => /\p{Lu}{2}/u.test(line) && line === line.toUpperCase();
+  return lines.map((line, i) => {
+    const next = lines[i + 1];
+    if (next === undefined) return line;
+    const over = (capitals(line) && !capitals(next)) || (line.length < short && SENTENCE_END.test(line) && /^[\p{Lu}«“"„—–-]/u.test(next));
+    return line + (over ? "\n\n" : "\n");
+  }).join("");
+}
+
+/** Photographed pages one after another: a sentence or a word cut by the turn of a page is whole again. */
+export function joinScans(pages: string[]): string {
+  let text = "";
+  for (const page of pages.map(p => p.trim()).filter(p => p && !isPageNumber(p))) {
+    // The number at the foot of a page would stand in the middle of the sentence.
+    const lines = page.split("\n").map(line => line.trim());
+    while (lines.length > 1 && (isPageNumber(lines[0]) || !lines[0])) lines.shift();
+    while (lines.length > 1 && (isPageNumber(lines[lines.length - 1]) || !lines[lines.length - 1])) lines.pop();
+    const next = printedParagraphs(lines);
+    if (!text) text = next;
+    else if (/^\p{Ll}/u.test(next) && !/[.!?…:;]["»“”')\]]*$/u.test(text)) text = /\p{L}[-‐]$/u.test(text) ? text.slice(0, -1) + next : text + " " + next;
+    else text += "\n\n" + next;
+  }
+  return text;
 }
 
 /** Pages back into one text (paragraph breaks kept), e.g. to paginate again for another band. */

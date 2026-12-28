@@ -53,7 +53,7 @@ const ru = {
     title: "Что будем читать?", search: "Найти сказку", clear: "Очистить", none: "Такой сказки пока нет", noneHint: "Попробуй другое слово",
     tales: "Сказки", science: "Наука", mine: "Мои", forYou: "Для тебя", harder: "Посложнее", easier: "Попроще", started: "Продолжить", family: "Мои книги",
     read: "Читать", go: "Дальше", again: "Ещё раз", done: "Прочитано", pages: (n: number) => `${n} стр.`,
-    ownTitle: "Есть любимая книга дома?", ownHint: "Сфотографируй страницы, и я их озвучу", add: "Добавить книгу", manage: "Изменить или удалить", help: "Помоги выбрать",
+    ownTitle: "Есть любимая книга дома?", ownHint: "Сфотографируй страницы или загрузи PDF, и я прочитаю её вместе с тобой", photo: "Сфотографировать", pdf: "Загрузить PDF", more: "Добавить ещё книгу", photoShort: "Фото", manage: "Изменить или удалить", help: "Помоги выбрать",
     soon: "Тут скоро появятся сказки",
   },
   prizes: {
@@ -70,7 +70,7 @@ const ru = {
   },
   parent: {
     title: "Для родителей", add: "Добавить ребёнка", week: "Неделя", asks: "Ждут вашего ответа", report: "Отчёт о чтении", hard: "Трудные слова", hardNone: "Появятся после первой сказки",
-    prizes: "Награды и цены", history: "История чтения", account: "Аккаунт и код", edit: "Имя и возраст", newCode: "Сменить код", out: "Выйти", sureOut: "Точно выйти?", settings: "Язык, звук и тема", plan: "Подписка",
+    prizes: "Награды и цены", history: "История чтения", account: "Аккаунт и код", edit: "Имя и возраст", newCode: "Сменить код", arena: "Игра онлайн в арене", arenaHint: "Соперник видит только баллы", out: "Выйти", sureOut: "Точно выйти?", settings: "Язык, звук и тема", plan: "Подписка",
     codeSaved: "Новый код сохранён", saved: "Сохранено", coins: "Как даются монеты", signIn: "Войти в аккаунт",
     signInHint: "Чтобы чтение и монеты не потерялись, если телефон сменится.",
     minutes: (n: number) => ruPlural(n, "минута", "минуты", "минут"), words: (n: number) => ruPlural(n, "слово", "слова", "слов"), tales: (n: number) => ruPlural(n, "сказка", "сказки", "сказок"),
@@ -128,7 +128,7 @@ const kk: Copy = {
     title: "Не оқимыз?", search: "Ертегі іздеу", clear: "Тазалау", none: "Мұндай ертегі әзірге жоқ", noneHint: "Басқа сөзбен іздеп көр",
     tales: "Ертегілер", science: "Ғылым", mine: "Менікі", forYou: "Саған арналған", harder: "Күрделірек", easier: "Оңайырақ", started: "Жалғастыру", family: "Менің кітаптарым",
     read: "Оқу", go: "Жалғасы", again: "Тағы оқу", done: "Оқылды", pages: n => `${n} бет`,
-    ownTitle: "Үйде сүйікті кітабың бар ма?", ownHint: "Беттерін суретке түсір, мен оқып беремін", add: "Кітап қосу", manage: "Өзгерту не өшіру", help: "Таңдауға көмектес",
+    ownTitle: "Үйде сүйікті кітабың бар ма?", ownHint: "Беттерін суретке түсір немесе PDF жүкте, бірге оқимыз", photo: "Суретке түсіру", pdf: "PDF жүктеу", more: "Тағы кітап қосу", photoShort: "Сурет", manage: "Өзгерту не өшіру", help: "Таңдауға көмектес",
     soon: "Мұнда жақында ертегілер шығады",
   },
   prizes: {
@@ -145,7 +145,7 @@ const kk: Copy = {
   },
   parent: {
     title: "Ата-анаға", add: "Бала қосу", week: "Апта", asks: "Жауабыңызды күтіп тұр", report: "Оқу есебі", hard: "Қиын сөздер", hardNone: "Алғашқы ертегіден кейін шығады",
-    prizes: "Сыйлықтар мен баға", history: "Оқу тарихы", account: "Аккаунт пен код", edit: "Аты мен жасы", newCode: "Кодты ауыстыру", out: "Шығу", sureOut: "Шынымен шығасыз ба?", settings: "Тіл, дыбыс және түс", plan: "Жазылым",
+    prizes: "Сыйлықтар мен баға", history: "Оқу тарихы", account: "Аккаунт пен код", edit: "Аты мен жасы", newCode: "Кодты ауыстыру", arena: "Сайыста онлайн ойнау", arenaHint: "Қарсылас тек ұпайларды көреді", out: "Шығу", sureOut: "Шынымен шығасыз ба?", settings: "Тіл, дыбыс және түс", plan: "Жазылым",
     codeSaved: "Жаңа код сақталды", saved: "Сақталды", coins: "Монета қалай беріледі", signIn: "Аккаунтқа кіру",
     signInHint: "Телефон ауысса да, оқылғаны мен монеталар жоғалмайды.",
     minutes: () => "минут", words: () => "сөз", tales: () => "ертегі",
@@ -201,7 +201,7 @@ const en: Copy = {
     title: "What shall we read?", search: "Find a story", clear: "Clear", none: "No such story yet", noneHint: "Try another word",
     tales: "Stories", science: "Science", mine: "Mine", forYou: "For you", harder: "A bit harder", easier: "A bit easier", started: "Keep reading", family: "My books",
     read: "Read", go: "Read on", again: "Again", done: "Finished", pages: n => `${n} pages`,
-    ownTitle: "Got a favourite book at home?", ownHint: "Take photos of its pages and I’ll read them aloud", add: "Add a book", manage: "Edit or delete", help: "Help me choose",
+    ownTitle: "Got a favourite book at home?", ownHint: "Take photos of its pages or upload a PDF, and we’ll read it together", photo: "Take photos", pdf: "Upload a PDF", more: "Add another book", photoShort: "Photos", manage: "Edit or delete", help: "Help me choose",
     soon: "Stories will appear here soon",
   },
   prizes: {
@@ -218,7 +218,7 @@ const en: Copy = {
   },
   parent: {
     title: "For parents", add: "Add a child", week: "This week", asks: "Waiting for your answer", report: "Reading report", hard: "Tricky words", hardNone: "They appear after the first story",
-    prizes: "Rewards and prices", history: "Reading history", account: "Account and code", edit: "Name and age", newCode: "Change the code", out: "Sign out", sureOut: "Really sign out?", settings: "Language, sound and theme", plan: "Subscription",
+    prizes: "Rewards and prices", history: "Reading history", account: "Account and code", edit: "Name and age", newCode: "Change the code", arena: "Online games in the arena", arenaHint: "An opponent only sees the scores", out: "Sign out", sureOut: "Really sign out?", settings: "Language, sound and theme", plan: "Subscription",
     codeSaved: "New code saved", saved: "Saved", coins: "How coins are earned", signIn: "Sign in",
     signInHint: "So reading and coins stay safe if the phone changes.",
     minutes: n => n === 1 ? "minute" : "minutes", words: n => n === 1 ? "word" : "words", tales: n => n === 1 ? "story" : "stories",

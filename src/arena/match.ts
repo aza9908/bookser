@@ -1,5 +1,5 @@
 import type { Language } from "@/lib/types";
-import { passages, type RoundScore } from "./passages";
+import { passages, sharedStories, type RoundScore } from "./passages";
 
 export type Seat = 0 | 1;
 export type Result = [RoundScore, RoundScore];
@@ -19,8 +19,7 @@ export function standings([a, b]: Result) {
   return { winners, stars, pace };
 }
 
-export function chooseStory(language: Language, previous = -1) {
-  const count = passages[language].length;
+export function chooseStory(language: Language, previous = -1, count = passages[language].length) {
   if (previous < 0 || count < 2) return Math.floor(Math.random() * count);
   return (previous + 1 + Math.floor(Math.random() * (count - 1))) % count;
 }
@@ -38,11 +37,11 @@ export class InviteTooLate extends MatchClosed {}
 const reject = (): never => { throw new MatchClosed(); };
 
 export function newRoom(language: Language, host: string): Room {
-  return { lang: language, story: chooseStory(language), until: Date.now() + matchMinutes * 60000,
+  return { lang: language, story: chooseStory(language, -1, sharedStories), until: Date.now() + matchMinutes * 60000,
     seats: [host, null], scores: [null, null], seen: [false, false] };
 }
 function pair(list: unknown) { return Array.isArray(list) && list.length === 2; }
-function validScore(score: RoundScore) {
+export function validScore(score: RoundScore) {
   return !!score && Number.isInteger(score.accuracy) && score.accuracy >= 50 && score.accuracy <= 100
     && Number.isInteger(score.wpm) && score.wpm >= 0 && score.wpm <= 250 && [0, 33, 67, 100].includes(score.retell);
 }

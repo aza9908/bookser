@@ -114,3 +114,11 @@
   .ar-round { gap: .55rem; }
   .ar-round-page, .ar-round-prompt { padding-block: .55rem; }
 }
+@media (max-height: 520px) and (min-width: 640px) {
+  .ar-round { grid-template-columns: minmax(0, 1fr) minmax(210px, 34%); gap: .5rem 1rem; align-items: start; }
+  .ar-round > :is(.ar-round-step, h2, .ar-round-page, .ar-round-prompt) { grid-column: 1; }
+  .ar-round > h2 { font-size: 1.2rem; text-align: start; }
+  .ar-round > :is(.ar-round-hint, .ar-round-actions) { grid-column: 2; }
+  .ar-round > .ar-round-hint { grid-row: 1 / span 2; align-self: end; }
+  .ar-round > .ar-round-actions { grid-row: 3 / span 2; }
+}

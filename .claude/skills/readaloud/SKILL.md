@@ -253,6 +253,14 @@ compression, because compression strips the EXIF the check depends on.
 
 ## Tournaments (Arena)
 
+**Online games** (owner, 2026-12-29; `src/arena/online.ts`, `OnlineGame.tsx`, `test/arenaOnline.test.mjs`). One tap, no server change: the
+shared document `matchQueue/online1_<lang>` holds one open seat and up to six recent results per story; each reader writes only their own
+`matches/online1_<room>_<seat>`. Numbers and random ids only: never a name, age, family id, voice or transcript, no chat; whatever is read
+back passes `checkHall` / `checkPlay`. The story is there at once and the seat stays open while the child reads: nobody ever waits for an
+opponent to begin. Live reader → recent result of another reader («читала раньше») → Bookser, and the screen always says which one it is.
+Never show an invented child. A parent allows it once per child (`profile.arenaOnline`, switch in «Аккаунт и код»). No coins in the arena.
+New stories go to the end of `passages`; a game by code uses only the first `sharedStories`, an older app may be on the other side.
+
 A match is ONE Firestore document all participants watch via `onSnapshot`; no
 server is needed for five short rounds and at most six players. Each player
 writes only their own answer, and the winner is derived identically on every
@@ -434,6 +442,13 @@ coins. Always surface `PICK_BLOCK_MESSAGE` so the block is explained, never sile
   Never fabricate this list — if empty, say there is not enough data yet.
 
 ## Own tales («Своя сказка»)
+
+- **Photos and PDF, side by side** (owner, 2026-12-29): «Книги → Мои» has two equal buttons, `OwnTaleDialog start="photo" | "file"`.
+  `src/lib/pdfText.ts` (pure, `test/pdfText.test.mjs`) turns coordinates into paragraphs: speakers, indents, gaps, verse, columns, drop caps;
+  page numbers, running heads and stamps go, a sentence cut by a page is joined, CP1251 letters in old files are repaired. A scan (no text, or
+  a stamp in front of pictures) asks the parent once and goes on with the same file (books/ocr, 40 pages a time, 80 a day). A text over
+  5000 words or 120 pages is offered in parts (`bookParts`), never refused. The sheet shows one thing at a time with «Назад»; its button is
+  never dead, a press shows what is missing (`data-missing`).
 
 - `OwnTaleDialog` behind the parent code (`ParentGate purpose="upload"`): text (paste, TXT/DOCX/PDF with
   a text layer/EPUB, Wikisource) → pages → cover, saved once at the end with `saveOwnTale` (books are

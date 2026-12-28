@@ -1,6 +1,6 @@
 /** The shelf: an even grid of tales, three plain tabs, a search line. Every card has one button. */
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, Camera, Check, LockKeyhole, PencilLine, Play, Search, Sparkles, Trash2, X } from "lucide-react";
+import { BookOpen, Camera, Check, FileText, LockKeyhole, PencilLine, Play, Search, Sparkles, Trash2, X } from "lucide-react";
 import { useLocation, useSearch } from "wouter";
 import { BookGuideDialog } from "@/components/BookGuideDialog";
 import { BookJacket } from "@/components/BookJacket";
@@ -56,7 +56,7 @@ function Shelf({ profileId }: { profileId: string }) {
   const setTab = (next: Tab) => { setTabState(next); setWanted(""); try { sessionStorage.setItem(tabKey, next); } catch { /* This visit only. */ } };
   const [wanted, setWanted] = useState("");
   const query = useDeferredValue(plain(wanted));
-  const [upload, setUpload] = useState(false);
+  const [upload, setUpload] = useState<"photo" | "file" | null>(null);
   const [added, setAdded] = useState<string | null>(null);
   const [mode, setMode] = useState<{ book: Book; from?: HTMLElement } | null>(null);
   const [manage, setManage] = useState(false);
@@ -67,7 +67,7 @@ function Shelf({ profileId }: { profileId: string }) {
     const params = new URLSearchParams(search);
     if (params.get("add") !== "1" || !profile) return;
     params.delete("add");
-    setTab("mine"); setUpload(true);
+    setTab("mine"); setUpload("photo");
     navigate("/library?" + params.toString(), { replace: true });
   }, [search, profile, navigate]);
   // A book can be added from another tab or another phone.
@@ -150,10 +150,14 @@ function Shelf({ profileId }: { profileId: string }) {
       </div></div>
       {failed && !entries && <div className="wy-empty" role="status"><p>{t.offline}</p><button type="button" className="wy-gold" onClick={() => void reload()}>{t.retry}</button></div>}
       {!entries && !failed && <ul className="wy-grid" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <li key={i} className="wy-card wy-ghost"><i /><b /><b /></li>)}</ul>}
-      {tab === "mine" && !found && <div className="wy-add">
-        <RoundBookser skin={wornSkin(profile.id)} />
-        <div><h2>{t.shelf.ownTitle}</h2><p>{t.shelf.ownHint}</p></div>
-        <button type="button" className="wy-big" onClick={() => setUpload(true)}><Camera size={24} strokeWidth={2.4} aria-hidden="true" />{t.shelf.add}</button>
+      {/* With books of its own on the shelf, a family sees them first: adding one more takes a single row. */}
+      {tab === "mine" && !found && entries && <div className="wy-add" data-more={list.length > 0 || undefined}>
+        {!list.length && <RoundBookser skin={wornSkin(profile.id)} />}
+        <div><h2>{list.length ? t.shelf.more : t.shelf.ownTitle}</h2>{!list.length && <p>{t.shelf.ownHint}</p>}</div>
+        <span className="wy-ways">
+          <button type="button" className="wy-big add-book" onClick={() => setUpload("photo")}><Camera size={24} strokeWidth={2.4} aria-hidden="true" />{list.length ? t.shelf.photoShort : t.shelf.photo}</button>
+          <button type="button" className="wy-big add-file" onClick={() => setUpload("file")}><FileText size={24} strokeWidth={2.4} aria-hidden="true" />{list.length ? "PDF" : t.shelf.pdf}</button>
+        </span>
       </div>}
       {found && !found.length && <div className="wy-empty" role="status"><RoundBookser mood="curious" skin={wornSkin(profile.id)} /><h2>{t.shelf.none}</h2><p>{t.shelf.noneHint}</p></div>}
       {entries && !found && tab !== "mine" && !sections.length && <div className="wy-empty" role="status"><h2>{t.shelf.soon}</h2></div>}
@@ -170,7 +174,7 @@ function Shelf({ profileId }: { profileId: string }) {
     </div>
     <MenuWithTour place="books" profileId={profile.id} skin={wornSkin(profile.id)} fresh={gifts.some(g => g.level > seen && g.level <= level)} onReselect={() => setTab("tales")} />
 
-    <OwnTaleDialog uid={user.uid} open={upload} onClose={() => setUpload(false)} onCreated={id => { setTab("mine"); setAdded(id); void reload(); }} />
+    <OwnTaleDialog uid={user.uid} open={!!upload} start={upload ?? undefined} onClose={() => setUpload(null)} onCreated={id => { setTab("mine"); setAdded(id); void reload(); }} />
     {mode && <ReadModeChooser book={mode.book} profileId={profile.id} from={mode.from} closeLabel={t.close} onClose={() => setMode(null)} />}
     {help && <BookGuideDialog key={language} open uid={user.uid} books={books ?? []} profile={profile} language={language}
       readIds={(sessions ?? []).filter(s => s.completed).map(s => s.bookId)} readTitles={(sessions ?? []).filter(s => s.completed).map(s => s.bookTitle)}
