@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
+import { ParentPreview } from "./parent-preview";
 import { FirstStory } from "@/components/FirstStory";
 import { GuideSettingsContext, useGuidePreferences } from "@/hooks/useGuidePreferences";
 import IntroStory from "@/shyrak/IntroStory";
@@ -16,6 +17,11 @@ declare const __STORY_ICON__: string;
 function Preview() {
   const initial = new URLSearchParams(location.search).get("lang");
   const [language, setLanguage] = useState<Language>(initial === "kk" || initial === "en" ? initial : "ru");
+  if (new URLSearchParams(location.search).get("preview") === "parent")
+    return <ParentPreview language={language} setLanguage={setLanguage} icon={__STORY_ICON__} />;
+  return <Welcome language={language} setLanguage={setLanguage} />;
+}
+function Welcome({language, setLanguage}: {language:Language; setLanguage:(language: Language)=>void}) {
   const [film, showFilm] = useState(!["#stories", "#guide"].includes(location.hash));
   const defaults = useGuidePreferences();
   return <GuideSettingsContext.Provider value={{...defaults, language, setLanguage, spoken: true}}>
