@@ -60,7 +60,7 @@ import { TrickyWordsSheet } from "@/components/TrickyWordsSheet";
 import { pickTrickyWords, plainWord } from "@/lib/trickyWords";
 import { updateStreakAndHardWords, awardPage, grantCard } from "@/lib/firestore";
 import { bandForBook } from "@/lib/readingLevel";
-import { AWARD_EXPLANATION, readerWordValue } from "@/lib/coins";
+import { AWARD_EXPLANATION, predictPageAward, readerWordValue } from "@/lib/coins";
 import { drawCard, CARDS } from "@/lib/cards";
 import { CardReveal } from "@/components/CardCollection";
 import { successFeedback } from "@/lib/haptics";
@@ -228,6 +228,10 @@ function ReadingSessionPage({ freeReading, school }: { freeReading: boolean; sch
   const [missionDone, setMissionDone] = useState<{ page: number; coins: number } | null>(null);
   const [wallet, setWallet] = useState(false);
   const walletToSay = useRef(false);
+  /** Paid during this visit, on top of the profile as it was loaded (see predictPageAward). */
+  const visitAwards = useRef<{ earned: number; paid: Record<number, number[]> }>({ earned: 0, paid: {} });
+  /** Awards shown but not saved yet: a wallet read from the server is older than the one on screen. */
+  const awardsSaving = useRef(0);
   /** The page whose praise (or wallet line) is promised but not yet said; the auto turn waits for it. */
   const praisePending = useRef<number | null>(null);
   const [heroShop, setHeroShop] = useState(false);
@@ -633,35 +637,62 @@ function ReadingSessionPage({ freeReading, school }: { freeReading: boolean; sch
     const manually = advancingManually.current;
     advancingManually.current = false;
     const origins = celebrate ? coinOrigins(verified) : {};
+    // The coins fly the moment the last word is recognised. The same calculation awardPage runs is
+    // made here first; saving and the transaction follow in the background and correct the counter.
+    const visit = visitAwards.current;
+    const expected = user && bookId && sessionId && profile && verified.length
+      ? predictPageAward(profile, bookId, page, verified, localDay(), { paid: visit.paid[page], earned: visit.earned })
+      : { coins: 0, credited: [] };
+    // Mission 1 is done the moment the first page pays; the wallet is explained once.
+    const firstRunBefore = firstRunRef.current;
+    let firstRunNext = firstRunBefore;
+    const showAward = (coins: number, credited: number[]) => {
+      const missionJustDone = missionActive(firstRunBefore);
+      const explainWallet = shouldShowWallet(firstRunBefore, coinsRef.current, missionJustDone);
+      if (firstRunBefore && (missionJustDone || explainWallet)) {
+        firstRunNext = missionJustDone ? completeMission(firstRunBefore) : firstRunBefore;
+        if (explainWallet) firstRunNext = markWalletShown(firstRunNext);
+        firstRunRef.current = firstRunNext;
+        setFirstRun(firstRunNext);
+        if (missionJustDone) setMissionDone({ page, coins });
+        if (explainWallet) { setWallet(true); walletToSay.current = true; }
+      }
+      coinsRef.current += coins;
+      setCoins(total => total + coins);
+      if (pageIndexRef.current === page) {
+        setPageAward({ page, coins, origins: credited.flatMap(index => origins[index] ? [origins[index]] : []), event: Date.now() });
+        if (celebrate) { successFeedback(); if (guide.effects) playEffect("coins"); setCoinBurst(Date.now()); }
+      }
+    };
+    /** The saved award differs from the shown one (another device, a failed save): fix the number quietly. */
+    const correct = (saved: number) => {
+      const difference = saved - expected.coins;
+      if (!difference) return;
+      coinsRef.current += difference;
+      setCoins(total => total + difference);
+      setPageAward(current => current?.page === page ? { ...current, coins: saved, origins: [] } : current);
+      setMissionDone(current => current?.page === page ? { page, coins: saved } : current);
+    };
+    if (expected.coins > 0) showAward(expected.coins, expected.credited);
     const note = async () => {
-      if (!user || !bookId || !sessionId || !verified.length) return 0;
+      if (!user || !bookId || !sessionId || !verified.length) return;
       setPendingRewardPage(page);
+      awardsSaving.current++;
       try {
         if (!await persist(latestSnapRef.current, true)) throw new Error("Checkpoint unavailable");
         const result = await awardPage(user.uid, profileId, sessionId, bookId, page);
-        if (result.coins > 0) {
-          // Mission 1 is done the moment the first page pays; the wallet is explained once.
-          const state = firstRunRef.current;
-          const missionJustDone = missionActive(state);
-          const explainWallet = shouldShowWallet(state, coinsRef.current, missionJustDone);
-          if (state && (missionJustDone || explainWallet)) {
-            let next = missionJustDone ? completeMission(state) : state;
-            if (explainWallet) next = markWalletShown(next);
-            firstRunRef.current = next;
-            try { writeFirstRun(localStorage, profileId, next); } catch { /* Shown again next time at worst. */ }
-            setFirstRun(next);
-            if (missionJustDone) setMissionDone({ page, coins: result.coins });
-            if (explainWallet) { setWallet(true); walletToSay.current = true; }
-          }
-          coinsRef.current += result.coins;
-          setCoins(total => total + result.coins);
-          if (pageIndexRef.current === page) {
-            setPageAward({ page, coins: result.coins, origins: result.credited.flatMap(index => origins[index] ? [origins[index]] : []), event: Date.now() });
-            if (celebrate) { successFeedback(); if (guide.effects) playEffect("coins"); setCoinBurst(Date.now()); }
-          }
+        if (expected.coins > 0) correct(result.coins);
+        else if (result.coins > 0) showAward(result.coins, result.credited);
+        visit.earned += result.coins;
+        visit.paid[page] = [...new Set([...(visit.paid[page] ?? []), ...result.credited])];
+        if (firstRunNext && firstRunNext !== firstRunBefore) {
+          try { writeFirstRun(localStorage, profileId, firstRunNext); } catch { /* Shown again next time at worst. */ }
         }
-        return result.coins;
+      } catch (error) {
+        if (expected.coins > 0) correct(0);
+        throw error;
       } finally {
+        awardsSaving.current--;
         setPendingRewardPage(previous => previous === page ? null : previous);
       }
     };
@@ -670,7 +701,10 @@ function ReadingSessionPage({ freeReading, school }: { freeReading: boolean; sch
     const promise = celebrate && !manually && guide.spoken ? page : null;
     praisePending.current = promise;
     const settle = () => { if (praisePending.current === promise) praisePending.current = null; };
-    void note().then(earned => {
+    // Shyraq's praise no longer waits for the save either: it follows the coins.
+    void note().catch(() => toast({ title: READER_COPY[guideRef.current.language].rewardSaveError }));
+    const earned = expected.coins;
+    const praise = () => {
       const sayWallet = walletToSay.current;
       walletToSay.current = false;
       if (!celebrate || manually || pageIndexRef.current !== page || guideRun.current !== guideBeforeSave) { settle(); return; }
@@ -691,9 +725,10 @@ function ReadingSessionPage({ freeReading, school }: { freeReading: boolean; sch
         if (spoken && pageIndexRef.current === page && guideRun.current === guideBeforeSave) void playGuide([{ language, line: "praise" }], { automatic: true }).finally(settle);
         else settle();
       }, earned ? 650 : 0);
-    }).catch(() => { settle(); toast({ title: READER_COPY[guideRef.current.language].rewardSaveError }); });
+    };
+    praise();
     if (manually) nextPage();
-  }, [spokenCount, user, profileId, bookId, sessionId, persist, guide.spoken, guide.effects, nextPage, playGuide, toast]);
+  }, [spokenCount, user, profile, profileId, bookId, sessionId, persist, guide.spoken, guide.effects, nextPage, playGuide, toast]);
 
   const speechServiceEnabled = SPEECH_SERVICE_ENABLED && !!user && !!profile;
   const canRecordClips = speechServiceEnabled && phraseRecordingAvailable();
@@ -996,13 +1031,14 @@ function ReadingSessionPage({ freeReading, school }: { freeReading: boolean; sch
     };
     const hide = () => {
       if (document.hidden) { suspend(); return; }
-      if (!user || !readyToSave.current) return;
+      if (!user || !readyToSave.current || awardsSaving.current) return;
       const wallet = coinsRef.current;
       void getProfile(user.uid, profileId).then(p => {
-        if (!active || !p || coinsRef.current !== wallet || document.hidden) return;
+        if (!active || !p || coinsRef.current !== wallet || awardsSaving.current || document.hidden) return;
         levelRewardedThrough.current = p.levelRewardedThrough;
         coinsRef.current = p.coins ?? 0;
         setCoins(coinsRef.current);
+        visitAwards.current = { earned: 0, paid: {} };
         setProfile(p);
       }).catch(() => { /* A later checkpoint retries any outstanding bonus. */ });
     };
