@@ -631,6 +631,10 @@ The default shell's screens from the front page to the parents' page are one set
 - One «Назад» (`Back`) in one place on every screen; a menu of three (Дом, Книги, Награды), below on touch, on top with a mouse.
 - Coins are paid page by page on the server as before but shown ONCE, on `Finish`, right after the last word
   (`endTale` in `ReadingPage`). Nothing interrupts a tale; retelling and questions come after the coins, by choice.
+- The page's last word closes its phrase after 0.24 s of quiet instead of 0.4-0.72 s (`ReadingAudio.tuning.pageEndPause`),
+  but only when the newest answer holds every word left on the page exactly and in full (`ReadingFocus.heardToEnd`).
+  The marker (`motionTarget`) is not the test: it also moves on half of a word («спаси» for «спасибо»), and a child
+  reading by syllables would lose the last word (`test/readingLatency.test.mjs`, three languages).
 - The parent sees the code while making it up, so it is typed once; forgotten means signing in again. Only a family
   without an account has a recovery question.
 - `auth/logout` drops every family of the browser: never offer a guest to sign out. A guest's reader is copied to the
