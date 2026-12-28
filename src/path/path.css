@@ -129,6 +129,7 @@ html:not(.dark) .wy:not([data-night]) :is(button, a, input, select, summary):foc
   .wy-body { gap: 9px; }
   .wy h1 { font-size: 24px; }
   .wy-star { bottom: 4%; height: 74%; }
+  .wy-foot .wy-pair > .wy-quiet { flex: 1 1 auto; min-height: 48px; font-size: 15px; white-space: nowrap; }
 }
 @media (max-height: 680px) and (max-width: 559px) {
   .wy-top { min-height: 72px; padding-block: calc(10px + env(safe-area-inset-top)) 10px; }

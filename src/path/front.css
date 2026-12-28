@@ -7,7 +7,9 @@
 @media (min-width: 860px) { .wy-front-top nav { display: flex; } .wy-front-top { gap: 16px; } }
 .wy-front-enter { min-height: 48px; padding: 0 19px; border: 2px solid #c8923a; border-radius: 999px; background: var(--front-paper); color: var(--front-ink); font: 800 17px/1 var(--w-font); cursor: pointer; }
 .wy-front :is(a, button):focus-visible { outline: 3px solid #9a4a10; outline-offset: 3px; } .dark .wy-front :is(a, button):focus-visible { outline-color: #ffd166; }
-@media (max-width: 400px) { .wy-front-top { gap: 7px; } .wy-front-logo { gap: 0; font-size: 0; } .wy-front-enter { padding: 0 15px; font-size: 16px; } }
+/* The name needs 433 px beside the languages and «Войти»: every phone shows the mark alone. */
+@media (max-width: 459px) { .wy-front-top { gap: 7px; } .wy-front-logo { gap: 0; font-size: 0; } }
+@media (max-width: 400px) { .wy-front-enter { padding: 0 15px; font-size: 16px; } }
 .wy-front #landing-features, .wy-front #landing-faq { scroll-margin-top: 90px; }
 
 .wy-front-how { display: grid; justify-items: center; gap: 22px; padding: 34px 0 10px; }

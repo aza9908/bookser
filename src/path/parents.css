@@ -69,4 +69,10 @@
 .wy-gate-body > .wy-form { width: 100%; text-align: start; }
 .wy-options { display: grid; gap: 13px; } .wy-options .wy-plain[aria-pressed="true"] { border-color: var(--w-flame); box-shadow: 0 4px 0 var(--w-gold); }
 @media (max-height: 640px) { .wy-gate-body { gap: 8px; } .wy-gate .wy-lock { display: none; } }
+/* A phone on its side: the words on the left, the keys on the right, the whole code page without scrolling. */
+@media (min-width: 560px) and (max-height: 520px) {
+  .wy-gate-body:has(> .wy-keys) { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; column-gap: 36px; align-content: safe center; justify-items: center; width: min(100%, 44rem); }
+  .wy-gate-body:has(> .wy-keys) > * { grid-column: 1; }
+  .wy-gate-body > .wy-keys { grid-column: 2; grid-row: 1 / span 6; align-self: center; }
+}
 @media (prefers-reduced-motion: reduce) { .wy-gate { animation: none; } }
