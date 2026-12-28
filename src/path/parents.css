@@ -43,6 +43,10 @@
 .wy-words { display: flex; flex-wrap: wrap; gap: 9px; } .wy-words > li { padding: 9px 15px; border-radius: 999px; background: var(--w-key); font: 800 17px/1.2 var(--w-font); }
 .wy-history { display: grid; gap: 2px; max-height: 34rem; overflow-y: auto; } .wy-history > li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; } .wy-history > li + li { border-top: 1px solid var(--w-line); }
 .wy-history div { min-width: 0; flex: 1; } .wy-history strong { display: block; font: 800 17px/1.25 var(--w-font); overflow-wrap: anywhere; } .wy-history small { display: block; margin-top: 3px; font: 600 14px/1.35 var(--w-font); color: var(--w-soft); }
+.wy-switch { justify-content: flex-start; text-align: start; } .wy-switch > span { flex: 1; min-width: 0; } .wy-switch small { display: block; margin-top: 2px; font: 700 15px/1.25 var(--w-font); color: var(--w-soft); }
+.wy-switch > i { position: relative; flex: none; width: 54px; height: 32px; border-radius: 16px; background: var(--w-track); transition: background .2s; }
+.wy-switch > i::after { content: ""; position: absolute; left: 4px; top: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px #0006; transition: transform .2s cubic-bezier(.34, 1.56, .64, 1); }
+.wy-switch[aria-checked="true"] > i { background: #2f9c67; } .wy-switch[aria-checked="true"] > i::after { transform: translateX(22px); }
 .wy-account { display: grid; gap: 14px; } .wy-account .wy-plain { min-height: 54px; }
 .wy-account > .card { margin-top: 6px; }
 .wy-report { display: grid; gap: 14px; } .wy-report > .card { padding: 0; border: 0; box-shadow: none; background: none; }

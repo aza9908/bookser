@@ -1,6 +1,6 @@
 /** The parents' page: the plan, the week, the rewards waiting for an answer, and everything else under plain names. */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { BookOpen, Camera, ChevronDown, Gift, History, LineChart, Minus, PencilLine, Plus, Smartphone, SpellCheck, Trash2, UserRound } from "lucide-react";
+import { BookOpen, Camera, ChevronDown, Gift, Globe, History, LineChart, Minus, PencilLine, Plus, Smartphone, SpellCheck, Trash2, UserRound } from "lucide-react";
 import { useLocation, useSearch } from "wouter";
 import { BookserIcon, iconLabel } from "@/components/BookserIcon";
 import { DeleteAccountCard } from "@/components/DeleteAccountCard";
@@ -71,6 +71,9 @@ function Area({ subscribed }: { subscribed: boolean }) {
   const [retry, setRetry] = useState(0);
   const { way, install } = useInstall();
   const own = profile?.id ?? "";
+  /** Online games of the reading arena. The switch answers at once, the family's list follows a moment later. */
+  const [arena, setArena] = useState<Record<string, boolean>>({});
+  const online = arena[own] ?? !!profile?.arenaOnline;
 
   useEffect(() => {
     if (!own) return;
@@ -186,6 +189,9 @@ function Area({ subscribed }: { subscribed: boolean }) {
                 <small>{new Date(s.updatedAt).toLocaleDateString(language)} · {unitCount(language, "words", s.wordsRead)}{s.durationMs >= 1000 ? " · " + durationText(language, s.durationMs) : ""}{s.wpm ? ` · ${s.wpm} ${c.pace}` : ""}</small><SessionDetail session={s} /></div></li>)}</ul>)}
           {section("account", UserRound, t.parent.account, <div className="wy-account">
             {profile && <button type="button" className="wy-plain" onClick={() => { setDraft({ name: profile.name, age: profile.age }); show("edit"); }}><PencilLine size={19} aria-hidden="true" />{t.parent.kid(profile.name)}</button>}
+            {profile && <button type="button" role="switch" aria-checked={online} className="wy-plain wy-switch" disabled={busy} onClick={() => void run(async () => {
+              await updateReader(uid, own, { arenaOnline: !online }); setArena(now => ({ ...now, [own]: !online }));
+            })}><Globe size={19} aria-hidden="true" /><span>{t.parent.arena}<small>{t.parent.arenaHint}</small></span><i aria-hidden="true" /></button>}
             <button type="button" className="wy-plain" onClick={() => show("code")}>{t.parent.newCode}</button>
             {user.isAnonymous ? <><p className="wy-soft">{t.parent.signInHint}</p><Providers auth={auth} guestProfile={own} />{auth.error && <p className="wy-error" role="alert">{auth.error}</p>}</>
               : leaving ? <div className="wy-pair" role="group" aria-label={t.parent.sureOut}><button type="button" className="wy-plain" onClick={() => setLeaving(false)}>{c.cancel}</button>

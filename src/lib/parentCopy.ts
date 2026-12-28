@@ -4,7 +4,7 @@
  */
 import type { RecoveryQuestion } from "./parentGate";
 
-export type GatePurpose = "dashboard" | "subscribe" | "restore" | "delete" | "setup" | "upload" | "share" | "review" | "arena";
+export type GatePurpose = "dashboard" | "subscribe" | "restore" | "delete" | "setup" | "upload" | "share" | "review" | "arena" | "online";
 
 const ru = {
   loading: "Загружаю…",
@@ -26,6 +26,7 @@ const ru = {
     share: "Введите код, чтобы посмотреть результат перед отправкой",
     review: "Подтвердите согласие на этот сеанс чтения",
     arena: "Разрешите один матч с другом. Друг увидит только три результата чтения.",
+    online: "Разрешите игры онлайн. Соперник увидит только баллы. Выключить можно в разделе для родителей.",
   } as Record<GatePurpose, string>,
   mismatch: "Коды не совпали. Попробуйте ещё раз",
   wrongCode: (left: number) => `Неверный код. Осталось попыток: ${left}`,
@@ -84,6 +85,7 @@ const kk: GateCopy = {
     share: "Нәтижені бөліспес бұрын көру үшін кодты енгізіңіз",
     review: "Осы оқу сеансына келісіміңізді растаңыз",
     arena: "Досымен бір сайысқа рұқсат беріңіз. Досы тек үш көрсеткішті көреді.",
+    online: "Онлайн ойындарға рұқсат беріңіз. Қарсыласы тек ұпайларды көреді. Ата-ана бөлімінде өшіруге болады.",
   },
   mismatch: "Кодтар сәйкес келмеді. Қайта көріңіз",
   wrongCode: (left) => `Код қате. Қалған әрекет: ${left}`,
@@ -140,6 +142,7 @@ const en: GateCopy = {
     share: "Enter the code to preview the result before sharing",
     review: "Approve this reading session",
     arena: "Allow one match with a friend. Only the three reading scores will be shared.",
+    online: "Allow online games. An opponent only sees the scores. You can turn this off in the parents’ area.",
   },
   mismatch: "The codes did not match. Please try again",
   wrongCode: (left) => `Wrong code. Tries left: ${left}`,

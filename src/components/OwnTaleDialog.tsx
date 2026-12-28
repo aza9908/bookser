@@ -425,8 +425,7 @@ function OwnTaleSheet({ uid, start, onClose, onCreated, approved }: Props & { ap
       const text = cleanWikiText(await fetchOnlineText(book.title, book.language, AbortSignal.timeout(15000)));
       if (!text) { setNote({ tone: "bad", text: c.wikiNone }); return; }
       setLanguage(book.language);
-      setTitle(book.title.replace(/\s*\([^)]*\)\s*$/u, "").slice(0, 120));
-      takeText(text, "", { tone: "good", text: c.wikiTaken }, "wiki");
+      takeText(text, book.title.replace(/\s*\([^)]*\)\s*$/u, ""), { tone: "good", text: c.wikiTaken }, "wiki");
       setLanguageAuto(false);
       setLanguage(book.language);
       setRights(true);

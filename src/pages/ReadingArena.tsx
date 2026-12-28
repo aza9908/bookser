@@ -1,19 +1,24 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useSearch, Redirect } from "wouter";
 import {
-  ArrowLeft, ArrowRight, Award, BookOpen, Check, ChevronDown, ChevronRight, Clock3, Copy, Gauge, KeyRound,
+  ArrowLeft, ArrowRight, Award, BookOpen, Check, ChevronDown, ChevronRight, Clock3, Copy, Gauge, Globe, KeyRound,
   LockKeyhole, MessageCircle, ShieldCheck, Smartphone, Star, TabletSmartphone, UsersRound,
 } from "lucide-react";
 import { ChildSkeleton } from "@/components/ChildShell";
 import { useFamilyReaders } from "@/components/FamilyReaders";
 import { ParentGate } from "@/components/ParentGate";
 import { shyrakShell } from "@/lib/shell";
-import { PageBar } from "@/path/parts";
+import { PageBar, RoundBookser } from "@/path/parts";
+import { wornSkin } from "@/shyrak/state";
+import { useAuth } from "@/hooks/useAuth";
+import { updateReader } from "@/lib/firestore";
 import { useGuidePreferences } from "@/hooks/useGuidePreferences";
 import type { Language } from "@/lib/types";
 import fox from "@/assets/companions/fox.webp";
 import owl from "@/assets/companions/owl.webp";
 import Round from "@/arena/Round";
+import OnlineGame, { type Outcome, type Rival } from "@/arena/OnlineGame";
+import { paceForAge } from "@/arena/online";
 import { Prize } from "@/arena/Prize";
 import { arenaCopy, type ArenaCopy } from "@/arena/arenaCopy";
 import { passages, type RoundScore } from "@/arena/passages";
@@ -26,18 +31,24 @@ const icons = [BookOpen, Gauge, MessageCircle];
 
 export default function ReadingArena() {
   const profile = new URLSearchParams(useSearch()).get("profile");
+  const { user } = useAuth();
   const { profiles } = useFamilyReaders();
   const { language } = useGuidePreferences();
   const [, navigate] = useLocation();
   if (!profiles) return <ChildSkeleton cards={2} />;
-  if (!profile || !profiles.some(p => p.id === profile)) return <Redirect to="/profiles" />;
-  return <MatchPage key={profile + language} language={language}
+  const child = profiles.find(p => p.id === profile);
+  if (!profile || !child) return <Redirect to="/profiles" />;
+  const pace = child.totalMs > 60_000 && child.totalWords > 60 ? Math.max(20, Math.min(160, child.totalWords / (child.totalMs / 60_000))) : paceForAge(child.age);
+  return <MatchPage key={profile + language} language={language} pace={pace} skin={wornSkin(profile)} allowed={!!child.arenaOnline}
+    allow={async () => { if (user) await updateReader(user.uid, profile, { arenaOnline: true }); }}
     back={() => navigate("/library?profile=" + encodeURIComponent(profile), { replace: true })} />;
 }
 
-type Mode = "lobby" | "one" | "first" | "pass" | "second" | "pair" | "online" | "scores" | "late" | "closed";
+type Mode = "lobby" | "ask" | "net" | "one" | "first" | "pass" | "second" | "pair" | "online" | "scores" | "late" | "closed";
 
-export function MatchPage({ language, back }: {language: Language; back: () => void}) {
+export function MatchPage({ language, back, pace = 60, skin, allowed = false, allow }: {
+  language: Language; back: () => void; pace?: number; skin?: string; allowed?: boolean; allow?: () => Promise<void>;
+}) {
   const c = arenaCopy[language];
   const [mode, setMode] = useState<Mode>("lobby");
   const [story, setStory] = useState(-1);
@@ -52,7 +63,11 @@ export function MatchPage({ language, back }: {language: Language; back: () => v
   const request = useRef(0);
   const creating = useRef(false);
   const match = useRef<Ticket | null>(null);
-  const active = ["first","pass","second","online"].includes(mode);
+  /** Online games: allowed by a parent once for this child, then one tap. Every game is a new mount. */
+  const [free, setFree] = useState(allowed);
+  const [game, setGame] = useState(0);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const active = ["first","pass","second","online","net"].includes(mode);
   const cancel = () => {
     request.current++;
     creating.current = false;
@@ -64,7 +79,7 @@ export function MatchPage({ language, back }: {language: Language; back: () => v
   useEffect(() => { window.scrollTo(0, 0); }, [mode]);
   const lobby = () => {
     cancel();
-    setMode("lobby"); setFirst(null); setScores(null); setInput(""); setSession(null);
+    setMode("lobby"); setFirst(null); setScores(null); setInput(""); setSession(null); setOutcome(null);
     setError(""); setPin(false); setPending(false); setJoining(false);
   };
   const freshInvite = () => {
@@ -74,9 +89,15 @@ export function MatchPage({ language, back }: {language: Language; back: () => v
     setMode("pair"); setPin(true);
   };
   const exit = () => {
-    if (active && !window.confirm(c.closing + " " + c.closeHint)) return;
+    if (active && !window.confirm(c.closing + " " + (mode === "net" ? c.onlineLeave : c.closeHint))) return;
     if (mode === "lobby") back(); else lobby();
   };
+  const playOnline = () => {
+    setScores(null); setGame(n => n + 1); setMode("net");
+  };
+  const finishOnline = useCallback((result: Outcome) => {
+    setOutcome(result); setScores(result.scores); setMode("scores");
+  }, []);
   const start = () => {
     setScores(null); setFirst(null);
     setStory(chooseStory(language, story)); setMode("first");
@@ -125,11 +146,24 @@ export function MatchPage({ language, back }: {language: Language; back: () => v
           <div className="ra-skills">{icons.map((Icon, i) => <span key={i}><Icon/>{c.skill[i]}</span>)}</div>
         </section>
         <div className="ra-options">
+          <button onClick={() => { if (free || allowed) playOnline(); else setMode("ask"); }}><Globe/><span><b>{c.online}</b><small>{c.onlineHint}</small></span><ChevronRight/></button>
           <button onClick={() => setMode("one")}><Smartphone/><span><b>{c.one}</b><small>{c.oneHint}</small></span><ChevronRight/></button>
           <button onClick={() => setMode("pair")}><TabletSmartphone/><span><b>{c.two}</b><small>{c.twoHint}</small></span><ChevronRight/></button>
         </div>
         <details className="ra-help"><summary><Star size={17} fill="currentColor"/>{c.more}<ChevronDown size={18}/></summary><p>{c.rule}</p><p>{c.detail}</p></details>
       </>}
+      {mode === "ask" && <section className="ra-card">
+        <Globe className="ra-symbol" /><h2>{c.online}</h2>
+        <p>{c.onlineNotice}</p>
+        <div className="ra-notice"><ShieldCheck aria-hidden="true" size={20}/><p>{c.onlineSafe}</p></div>
+        <button className="ra-primary" onClick={() => setPin(true)}><LockKeyhole/>{c.onlineAllow}</button>
+        {pin && <ParentGate purpose="online" onCancel={() => setPin(false)} onUnlocked={() => {
+          setPin(false); setFree(true); playOnline();
+          // The permission of this visit counts even if it could not be saved: it will be asked for again.
+          void allow?.().catch(() => {});
+        }} />}
+      </section>}
+      {mode === "net" && <OnlineGame key={game} language={language} c={c} pace={pace} previous={outcome?.story ?? -1} skin={skin} finish={finishOnline} />}
       {mode === "one" && <section className="ra-card">
         <UsersRound className="ra-symbol" /><h2>{c.together}</h2>
         <p>{c.localNotice}</p><Privacy c={c} />
@@ -165,8 +199,8 @@ export function MatchPage({ language, back }: {language: Language; back: () => v
         <button onClick={freshInvite} className="ra-primary ra-renew"><KeyRound/>{c.newCode}</button>
         <button onClick={lobby} className="ra-secondary">{c.lobby}</button>
       </section>}
-      {mode === "scores" && scores && <Results scores={scores} seat={session?.ticket.seat} c={c}
-        replay={session ? lobby : start} back={back}/>}
+      {mode === "scores" && scores && <Results scores={scores} seat={outcome?.seat ?? session?.ticket.seat} c={c} rival={outcome?.rival} skin={skin}
+        replay={outcome ? playOnline : session ? lobby : start} back={back}/>}
     </div>
   </main>;
 }
@@ -310,17 +344,20 @@ function RoomClock({ room, ticket, c, saving, renew }: {
   </section>;
 }
 
-function Results({ scores, c, seat, replay, back }: {
-  scores: Result; c: ArenaCopy; seat?: Seat; replay: () => void; back: () => void;
+function Results({ scores, c, seat, rival, skin, replay, back }: {
+  scores: Result; c: ArenaCopy; seat?: Seat; rival?: Rival; skin?: string; replay: () => void; back: () => void;
 }) {
   const { winners, stars, pace } = standings(scores);
   const winner = stars[0] === stars[1] ? null : stars[0] > stars[1] ? 0 : 1;
+  // Online the child is simply «Ты»: which animal the seat gave them changes from game to game.
+  const names = c.players.map((name, i) => rival && i === seat ? c.you : rival === "bookser" ? "Bookser" : name);
   return <section className="ra-card ra-results">
-    <h2><Award aria-hidden="true" />{winner === null ? c.tie : c.won + " · " + c.players[winner]}</h2>
+    <h2><Award aria-hidden="true" />{winner === null ? c.tie : rival ? (winner === seat ? c.youWon : c.theyWon) : c.won + " · " + names[winner]}</h2>
     <div className="ra-podium">{portraits.map((img, i) => <div key={i} data-won={i === winner}>
-      <img src={img} alt=""/><b>{c.players[i]}{seat === i ? " · " + c.you : ""}</b>
+      {rival === "bookser" && i !== seat ? <RoundBookser skin={skin} /> : <img src={img} alt=""/>}<b>{names[i]}{!rival && seat === i ? " · " + c.you : ""}</b>
       <span><Star size={19} fill="currentColor"/>{stars[i]}</span></div>)}<Prize/></div>
-    <table><thead><tr><td/>{c.players.map(name => <th scope="col" key={name}>{name}</th>)}</tr></thead>
+    {(rival === "past" || rival === "bookser") && <p>{rival === "past" ? c.pastNote : c.bookserNote}</p>}
+    <table><thead><tr><td/>{names.map(name => <th scope="col" key={name}>{name}</th>)}</tr></thead>
       <tbody>{c.skill.map((label, row) => <tr key={label}><th scope="row">{label}</th>
         {scores.map((s, i) => <td key={i}>{[s.accuracy+"%", <span key="pace">{s.wpm} <small>{c.pace}</small></span>, Math.round(s.retell * 3 / 100)+" / 3"][row]}
           {winners[row] !== null && (winners[row] === 0 || winners[row] === (i === 0 ? 1 : -1)) && <Star fill="currentColor" size={16}/>}</td>)}
@@ -328,7 +365,7 @@ function Results({ scores, c, seat, replay, back }: {
     </table>
     {!pace && <p>{c.noPace}</p>}
     <p>{c.detail}</p>
-    <button className="ra-primary" onClick={replay}>{seat === undefined ? c.again : c.lobby}<ArrowRight/></button>
+    <button className="ra-primary" onClick={replay}>{rival ? c.nextGame : seat === undefined ? c.again : c.lobby}<ArrowRight/></button>
     <button className="ra-secondary" onClick={back}><BookOpen/>{c.home}</button>
   </section>;
 }

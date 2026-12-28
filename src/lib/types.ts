@@ -102,6 +102,8 @@ export interface ChildProfile {
   levelRewardedThrough?: number;
   /** Ids of avatar characters bought in the shop. */
   unlockedAvatars?: string[];
+  /** A parent allowed online games in the reading arena for this child. */
+  arenaOnline?: boolean;
   /** Дни подряд с чтением (streak). */
   streak?: number;
   /** ISO-дата (YYYY-MM-DD) последнего дня чтения — для подсчёта streak. */

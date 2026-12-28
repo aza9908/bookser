@@ -686,7 +686,7 @@ export async function purchaseAvatar(
 }
 
 /** A parent corrects the name or the age; the coins, the books and the progress stay as they are. */
-export async function updateReader(uid: string, profileId: string, patch: Partial<Pick<ChildProfile, "name" | "age">>): Promise<void> {
+export async function updateReader(uid: string, profileId: string, patch: Partial<Pick<ChildProfile, "name" | "age" | "arenaOnline">>): Promise<void> {
   await updateDoc(doc(db, "users", uid, "profiles", profileId), patch);
 }
 

@@ -41,22 +41,23 @@ const copy = {
   },
 };
 
-type Props = { language: Language; passage: Passage; onDone: (score: RoundScore) => void };
+/** `onStep` tells an online opponent how far this reader is. It only reports: neither the cursor nor the score listens to it. */
+type Props = { language: Language; passage: Passage; onDone: (score: RoundScore) => void; onStep?: (step: { words: number; parts: number }) => void };
 type Reading = Omit<RoundScore, "retell">;
 
-export default function Round({ language, passage, onDone }: Props) {
+export default function Round({ language, passage, onDone, onStep }: Props) {
   const [reading, setReading] = useState<Reading | null>(null);
   const [redo, setRedo] = useState(0);
   // Reset the actual microphone, cursor, and the engine's clock on a retry.
   // Unmount the reader before opening dictation, including on a shared phone.
   return <section className="ar-round" lang={language}>
     {reading
-      ? <Retell language={language} passage={passage} reading={reading} onDone={onDone} />
-      : <Read key={redo} language={language} passage={passage} onRead={setReading} restart={() => setRedo(n => n + 1)} />}
+      ? <Retell language={language} passage={passage} reading={reading} onDone={onDone} onStep={onStep} />
+      : <Read key={redo} language={language} passage={passage} onRead={setReading} restart={() => setRedo(n => n + 1)} onStep={onStep} />}
   </section>;
 }
 
-function Read({ language, passage, onRead, restart }: Omit<Props, "onDone"> & {
+function Read({ language, passage, onRead, restart, onStep }: Omit<Props, "onDone"> & {
   onRead: (value: Reading) => void; restart: () => void;
 }) {
   const c = copy[language], labels = READER_COPY[language];
@@ -78,6 +79,7 @@ function Read({ language, passage, onRead, restart }: Omit<Props, "onDone"> & {
     },
   });
   const { pause, isStarting, isListening } = reader;
+  useEffect(() => { onStep?.({ words: Math.min(words.length, reader.wordsRead), parts: 0 }); }, [onStep, reader.wordsRead, words]);
   useEffect(respectManualScroll, []);
   useEffect(() => {
     const hide = () => { if (document.hidden) pause(); };
@@ -129,7 +131,7 @@ function Read({ language, passage, onRead, restart }: Omit<Props, "onDone"> & {
   </>;
 }
 
-function Retell({ language, passage, reading, onDone }: Props & { reading: Reading }) {
+function Retell({ language, passage, reading, onDone, onStep }: Props & { reading: Reading }) {
   const c = copy[language], labels = READER_COPY[language];
   const [notice, setNotice] = useState("");
   const [parts, setParts] = useState<number[]>([]);
@@ -147,6 +149,7 @@ function Retell({ language, passage, reading, onDone }: Props & { reading: Readi
     },
     (_message, problem) => setNotice(RECORDING_COPY[language][problem]));
   useEffect(() => { title.current?.focus(); }, []);
+  useEffect(() => { onStep?.({ words: passage.text.split(/\s+/u).length, parts: parts.length }); }, [onStep, parts.length, passage]);
   useEffect(() => {
     if (clip.stage !== "recording") return;
     const end = performance.now() + PHRASE_SECONDS * 1000;
