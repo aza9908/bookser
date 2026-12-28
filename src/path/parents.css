@@ -16,6 +16,7 @@
 .wy-kids > button[aria-pressed="true"] { background: linear-gradient(#483124, #2b1a11); color: #fff3dc; }
 .dark .wy-kids > button[aria-pressed="true"] { background: linear-gradient(#ffdf85, #ffb638); color: #361c08; }
 .wy-kids > .wy-kid-add { flex: 0 0 54px; padding: 0; color: var(--w-ink); }
+@media (max-width: 350px) { .wy-kids > button { gap: 6px; padding-inline: 8px; font-size: 16px; } .wy-kids > .wy-kid-add { flex-basis: 48px; min-width: 48px; } }
 
 .wy-ask, .wy-week, .wy-folds { border: 2px solid var(--w-line); border-radius: 24px; background: var(--w-card); box-shadow: 0 4px 0 var(--w-depth); }
 .wy-ask { display: grid; gap: 14px; padding: 15px 17px 17px; border-color: var(--w-gold); }

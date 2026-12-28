@@ -207,6 +207,12 @@
   }
   .landing-chip[data-chip="2"] { top: 76%; }
 }
+/* An iPhone with iOS 15 does not know container sizes: the same phone in screen sizes, without a status bar of its own. */
+@supports not (width: 1cqi) {
+  .landing-stage { --phone-w: min(15.75rem, 56vw); }
+  .phone-status, .phone-home { display: none; }
+  .landing-chip[data-chip="0"], .landing-chip[data-chip="2"] { max-width: 44vw; }
+}
 @media (min-width: 56rem) {
   .landing-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-block: var(--s4) 3rem; border-radius: 0 0 2.5rem 2.5rem; }
   .landing-phone { margin-left: -.5rem; margin-right: calc(1rem - var(--pad)); }
