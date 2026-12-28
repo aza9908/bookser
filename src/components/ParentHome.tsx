@@ -3,6 +3,8 @@ import { ArrowRight, BookOpen, Check, ChevronDown, ChevronRight, Crown, Graduati
 import { Bookser } from "@/shyrak/Bookser";
 import book from "@/assets/objects/book.webp";
 import { CLASS_ENTRY } from "@/lib/classEntry";
+import { shyrakShell } from "@/lib/shell";
+import { Back } from "@/path/parts";
 import { PARENT_COPY } from "@/lib/parentDashboardCopy";
 import { LANGUAGES, type Language } from "@/lib/types";
 import "./ParentHome.css";
@@ -77,7 +79,7 @@ export function ParentHome({language, setLanguage, onDetails, onRead, onClassroo
   return <div className="bp-home" lang={language}>
     <div className="bp-wrap">
       <header className="bp-header">
-        <span lang="en"><img src={icon} alt="" width="34" height="34" />Bookser</span>
+        {shyrakShell ? <span><Back onClick={onRead} /></span> : <span lang="en"><img src={icon} alt="" width="34" height="34" />Bookser</span>}
         <label>{LANGUAGES.find(l => l.value === language)?.label}<ChevronDown size={15} aria-hidden />
           <select aria-label={c.locale} value={language} onChange={e => setLanguage(e.target.value as Language)}>
             {LANGUAGES.map(l => <option key={l.value} value={l.value} lang={l.value}>{l.label}</option>)}

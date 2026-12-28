@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { WebUpdate } from "./components/WebUpdate";
 import { Route, Switch, Redirect, useLocation, useSearch } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
@@ -196,11 +196,20 @@ function FreeRoutes({ path, offer }: { path: string; offer: ReactNode }) {
   const id = new URLSearchParams(useSearch()).get("profile");
   // Native profiles poll every 2.5 s. The server may have committed a new
   // profile before the first snapshot containing it reaches this screen.
-  const [createdId, setCreatedId] = useState<string>();
+  // A ref, not state: the address changes in the same tick and is rendered first, so a state would still be empty
+  // there and the new reader would be sent back to the picker instead of the story.
+  const created = useRef<string>();
+  const createdId = created.current;
   useEffect(() => {
-    if (createdId && profiles?.some(profile => profile.id === createdId)) setCreatedId(undefined);
-  }, [profiles, createdId]);
+    if (created.current && profiles?.some(profile => profile.id === created.current)) created.current = undefined;
+  }, [profiles]);
   const destination = freeDestination(path);
+  // Signed in, «/» is the child's shelf and not the front page: it keeps the campfire colours.
+  useEffect(() => {
+    if (destination !== "shelf") return;
+    markChildArea("/library");
+    return () => markChildArea(window.location.pathname);
+  }, [destination, path]);
   const profile = profiles?.find(p => p.id === id);
   const back = profile ? "/library?profile=" + encodeURIComponent(profile.id) : "/";
   // A saved paid URL or an expired entitlement must never turn a child's
@@ -209,7 +218,7 @@ function FreeRoutes({ path, offer }: { path: string; offer: ReactNode }) {
   if (destination === "restricted") return <Redirect to={back} replace />;
   if (destination === "parent") return parent.unlocked ? <>{offer}</>
     : <ParentGate purpose="dashboard" onCancel={() => navigate(back, { replace: true })} />;
-  if (destination === "profiles") return <ProfileSelectPage onFreeProfileCreated={setCreatedId} />;
+  if (destination === "profiles") return <ProfileSelectPage onFreeProfileCreated={reader => { created.current = reader; }} />;
   if (destination === "credits") return <Suspense fallback={null}><CreditsPage /></Suspense>;
   if (!profiles) return <ReaderWelcome />;
   if (destination === "shelf") {

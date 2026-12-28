@@ -1,6 +1,6 @@
 import { ageText, ageBandNote, PROFILE_COPY } from "@/lib/profileCopy";
 import { afterReaderSelection, FREE_COPY } from "@/lib/freeReading";
-import { CLASS_ENTRY } from "@/lib/classEntry";
+import { CLASS_ENTRY, SCHOOL_OPEN } from "@/lib/classEntry";
 import { unitCount } from "@/lib/childCopy";
 import { useFamilyReaders } from "@/components/FamilyReaders";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -262,7 +262,7 @@ export default function ProfileSelectPage({ onFreeProfileCreated }: { onFreeProf
           {/* Вход родителя отдельно от карточек детей и всегда через код:
               разрешение, оставшееся от прошлого раза, здесь сбрасывается. */}
           <div className="reader-parents">
-            {LOCAL_DATA && !student && <button className="world-secondary" onClick={() => {
+            {SCHOOL_OPEN && LOCAL_DATA && !student && <button className="world-secondary" onClick={() => {
               parent.lock(); navigate(user.isAnonymous ? "/profiles?class=1" : "/classroom");
             }}>{user.isAnonymous ? CLASS_ENTRY[language].room : CLASS_ENTRY[language].teacher}</button>}
             <button className="world-secondary" onClick={() => { parent.lock(); navigate(freeReading ? "/pro" : "/dashboard"); }}>

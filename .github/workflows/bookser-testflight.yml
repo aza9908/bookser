@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   bookser:
-    if: github.repository == 'aza9908/readaloud' && github.ref == 'refs/heads/ios-testflight' && github.event_name == 'push'
+    if: contains(fromJSON('["aza9908/bookser","aza9908/readaloud"]'), github.repository) && github.ref == 'refs/heads/ios-testflight' && github.event_name == 'push'
     runs-on: macos-15
     timeout-minutes: 50
     environment: bookser-testflight

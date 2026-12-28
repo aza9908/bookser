@@ -1,3 +1,4 @@
+import { SCHOOL_OPEN } from "@/lib/classEntry";
 import { useEffect, useRef } from "react";
 import { ArrowRight, BookOpen, ChevronDown, Globe2, Mic, PlayCircle, UsersRound } from "lucide-react";
 import { FREE_COPY } from "@/lib/freeReading";
@@ -14,19 +15,19 @@ const guide = {
     title: "Как открыть сказку?", hint: "Выбери сказку. Под обложкой две кнопки.",
     aloud: "Я буду подсвечивать слова.", self: "Листай страницы в своём темпе.",
     next: "К сказкам", busy: "Открываем…", replay: "Посмотреть вступление",
-    account: "Войти в аккаунт или класс", lang: "Язык",
+    account: SCHOOL_OPEN ? "Войти в аккаунт или класс" : "Уже есть аккаунт? Войти", lang: "Язык",
   },
   kk: {
     title: "Ертегіні қалай ашамын?", hint: "Ертегіні таңда. Мұқабаның астында екі батырма бар.",
     aloud: "Оқыған сөздеріңді белгілеп отырамын.", self: "Беттерді өзің қалаған кезде аудар.",
     next: "Ертегілерге өту", busy: "Ашылуда…", replay: "Кіріспені көру",
-    account: "Аккаунтқа немесе сыныпқа кіру", lang: "Тіл",
+    account: SCHOOL_OPEN ? "Аккаунтқа немесе сыныпқа кіру" : "Аккаунтыңыз бар ма? Кіру", lang: "Тіл",
   },
   en: {
     title: "How do I open a story?", hint: "Pick a story. Look for two buttons below the cover.",
     aloud: "I’ll highlight the words as you read.", self: "Turn the pages at your own pace.",
     next: "See stories", busy: "Opening…", replay: "Watch the intro",
-    account: "Sign in or join a class", lang: "Language",
+    account: SCHOOL_OPEN ? "Sign in or join a class" : "Already have an account? Sign in", lang: "Language",
   },
 };
 

@@ -20,9 +20,9 @@ export function usePath() {
   return { language, t: PATH_COPY[language] };
 }
 
-export function Back({ onClick, label }: { onClick: () => void; label?: string }) {
+export function Back({ onClick, label, disabled }: { onClick: () => void; label?: string; disabled?: boolean }) {
   const { t } = usePath();
-  return <button type="button" className="wy-back" onClick={onClick}><i aria-hidden="true"><ArrowLeft size={22} strokeWidth={3} /></i>{label ?? t.back}</button>;
+  return <button type="button" className="wy-back" disabled={disabled} onClick={onClick}><i aria-hidden="true"><ArrowLeft size={22} strokeWidth={3} /></i>{label ?? t.back}</button>;
 }
 
 /** The top of a side page (the arena, the sources): «Назад» in its usual place, the name of the page, one more control. */
