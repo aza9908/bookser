@@ -1,0 +1,130 @@
+/* The last frame of the introduction leads straight to the shelf. */
+.fs-night {
+  position: fixed; inset: 0; isolation: isolate; overflow: auto; overscroll-behavior: contain;
+  background: var(--sh-bg); color: var(--sh-cream); text-align: center;
+  font: 600 16px/1.4 var(--sh-ui); color-scheme: dark; -webkit-tap-highlight-color: transparent;
+}
+.fs-night, .fs-night * { box-sizing: border-box; }
+.fs-night::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, #0a142650, #17152693 37%, #180f0af2 73%, #120b07),
+    url(/shyrak/intro-1.webp) 61% 18% / cover;
+}
+.fs-shell {
+  max-width: 1140px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column;
+  padding: max(14px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
+}
+.fs-night :is(h1,p,dl,dt,dd,header,section) { margin: 0; padding: 0; }
+.fs-night button { touch-action: manipulation; }
+.fs-night button:disabled { opacity: .58; cursor: progress; }
+.fs-night button:focus-visible, .fs-locale:focus-within { outline: 3px solid #ffcf70; outline-offset: 4px; }
+.fs-night h1:focus { outline: none; }
+
+.fs-header, .fs-brand, .fs-locale, .fs-night .fs-link { display: flex; align-items: center; gap: 8px; }
+.fs-night .fs-header { gap: 16px; min-height: 44px; }
+.fs-brand { margin-right: auto; font-size: 24px; letter-spacing: -.9px; color: var(--sh-gold-1); font-weight: 800; }
+.fs-brand img { height: 38px; width: 38px; border-radius: 11px; }
+.fs-locale {
+  position: relative; min-height: 44px; border-radius: 25px; padding: 0 14px;
+  background: var(--sh-panel); border: 2px solid var(--sh-copper); font-size: 15px;
+}
+.fs-locale select { position: absolute; inset: 0; width: 100%; height: 100%; color-scheme: dark; font-size: 16px; opacity: 0; cursor: pointer; }
+.fs-night .fs-link {
+  appearance: none; border: 0; background: transparent; color: var(--sh-cream); font: 600 16px/1.25 var(--sh-ui);
+  justify-content: center; cursor: pointer; padding: 4px 8px; min-height: 44px; min-width: 44px; border-radius: 16px;
+}
+.fs-link svg, .fs-primary svg { flex: none; }
+@media (hover:hover) {
+  .fs-night .fs-link:not(:disabled):hover { color: var(--sh-gold-1); text-decoration: underline; text-underline-offset: 4px; }
+}
+
+.fs-guide {
+  width: 100%; max-width: 1000px; margin: auto; padding-block: 10px; display: grid;
+  justify-items: center; align-items: center; gap: clamp(5px, 1.5svh, 18px);
+}
+/* Keep the flame's lower edge and the open pages separate even when
+   the idle rig dips. Both boxes include transparent space for light. */
+.fs-scene {
+  position: relative; width: min(57vw, 24svh, 230px); aspect-ratio: 1 / 1.37;
+  margin-bottom: clamp(6px, 1.3svh, 15px); pointer-events: none;
+}
+.fs-night .fs-character.sh-shelf-mascot {
+  display: block; position: absolute; width: 72%; height: auto; left: 14%; top: -5.5%; line-height: 0;
+}
+.fs-night .fs-character > .bookser { width: 100%; }
+.fs-book { position: absolute; width: 80%; height: auto; top: 49.5%; left: 10%; filter: drop-shadow(0 9px 13px #09060591); }
+.fs-scene::after {
+  content: ""; position: absolute; inset: 46% 11% 15%;
+  background: radial-gradient(ellipse, #ffdc884f, #ffb7261c 46%, transparent 69%);
+  pointer-events: none;
+}
+
+.fs-copy { width: min(100%, 438px); }
+.fs-night h1 {
+  font: 700 clamp(28px, 5vw, 42px)/1.13 var(--sh-slab); color: var(--sh-cream);
+  text-wrap: balance; letter-spacing: -.035em; text-shadow: 0 2px 14px #130e09b0;
+}
+.fs-copy > p { margin-top: 10px; font-size: clamp(16px, 2vw, 19px); color: #f5e1c6; text-wrap: balance; }
+.fs-night .fs-modes {
+  margin: clamp(16px, 3svh, 30px) auto clamp(18px, 3.2svh, 32px);
+  text-align: left; width: fit-content; max-width: 100%;
+}
+.fs-modes > div { position: relative; padding-left: 58px; min-height: 46px; }
+.fs-modes > div + div { margin-top: clamp(14px, 2.4svh, 22px); }
+.fs-modes dt { color: var(--sh-gold-1); font-size: clamp(18px, 2vw, 21px); line-height: 1.18; font-weight: 800; }
+.fs-modes dt svg {
+  position: absolute; left: 0; top: 0; width: 45px; height: 45px; padding: 10px; border-radius: 50%;
+  color: var(--sh-gold-1); border: 1px solid var(--sh-copper-2); background: var(--sh-panel);
+}
+.fs-modes dd { margin-top: 3px; font-size: clamp(15px, 1.8vw, 17px); color: var(--sh-cream); text-wrap: pretty; }
+.fs-night .fs-primary { width: min(100%, 360px); min-height: 54px; font-size: 20px; gap: 12px; }
+.fs-night .fs-account { margin: 14px auto 0; color: #f4dcbc; }
+.fs-copy [role="alert"] { color: #ffc4a9; overflow-wrap: anywhere; }
+
+@media (max-width: 629px) {
+  .fs-night .fs-header { gap: 6px; }
+  .fs-replay span { display: none; }
+  .fs-brand { font-size: 21px; gap: 6px; }
+  .fs-brand img { width: 32px; height: 32px; }
+  .fs-locale { gap: 5px; font-size: 14px; padding-inline: 10px; }
+  .fs-night .fs-link { font-size: 15px; }
+  .fs-night .fs-account { margin-top: 12px; }
+}
+@media (max-width: 374px), (max-height: 680px) {
+  .fs-shell { padding: max(8px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right))
+    max(8px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left)); }
+  .fs-guide { padding-block: 4px; gap: 6px; }
+  .fs-scene { width: min(48vw, 21svh); }
+  .fs-copy > p { margin-top: 6px; font-size: 15px; }
+  .fs-night .fs-modes { margin-block: 14px 18px; }
+  .fs-modes > div + div { margin-top: 12px; }
+  .fs-night .fs-primary { min-height: 48px; font-size: 18px; }
+  .fs-night .fs-account { margin-top: 8px; }
+}
+@media (max-width: 356px) {
+  .fs-locale svg:first-child { display: none; }
+  .fs-modes > div { padding-left: 46px; }
+  .fs-modes dt svg { width: 36px; height: 36px; padding: 7px; }
+  .fs-night h1 { font-size: 25px; }
+}
+@media (min-width: 780px) and (orientation: landscape), (min-width: 540px) and (max-height: 540px) {
+  .fs-night::before {
+    background: linear-gradient(90deg, #100e1444 15%, #180f0ce8 70%), linear-gradient(180deg, #08091152 50%, #120a06d6),
+      url(/shyrak/intro-1.webp) 54% center / cover;
+  }
+  .fs-guide { grid-template-columns: 1fr 1.17fr; column-gap: 4%; }
+  .fs-scene { width: min(100%, 51svh, 350px); margin-bottom: 0; }
+}
+@media (max-height: 540px) and (min-width: 540px) {
+  .fs-guide { grid-template-columns: .75fr 1.25fr; gap: 2%; }
+  .fs-scene { width: min(90%, 49svh); }
+  .fs-night h1 { font-size: 25px; }
+  .fs-night .fs-modes { margin-block: 10px 14px; }
+  .fs-modes > div { padding-left: 42px; min-height: 36px; }
+  .fs-modes > div + div { margin-top: 8px; }
+  .fs-modes dt { font-size: 16px; }
+  .fs-modes dt svg { width: 34px; height: 34px; padding: 6px; }
+  .fs-modes dd { margin-top: 1px; font-size: 14px; }
+  .fs-night .fs-account { font-size: 14px; margin-top: 4px; }
+}
