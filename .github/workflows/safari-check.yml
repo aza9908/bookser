@@ -33,7 +33,7 @@ jobs:
         run: timeout 300 node test/ownBooks.browser.mjs webkit && timeout 300 node test/ownTale.browser.mjs webkit
       - name: The whole path of a parent and a child
         if: always()
-        run: ENGINE=webkit SHOTS=shots ONLY=parent,return SIZES=390x844 timeout 420 node test/clearPath.browser.mjs
+        run: ENGINE=webkit SHOTS=shots ONLY=parent,return,guest SIZES=390x844 timeout 600 node test/clearPath.browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

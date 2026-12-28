@@ -70,4 +70,5 @@ async function game() {
 
 try { await pdf(); console.log(engine, "PDF: a text file" + (scan ? " and a scan" : "") + " became books on the shelf"); await game(); console.log(engine, "arena: two devices played one online game"); }
 catch (error) { for (const [i, d] of devices.entries()) { console.log("device", i, d.page.url(), (await d.page.locator("body").innerText().catch(() => "-")).replace(/\s+/g, " ").slice(0, 500), d.errors.slice(-6)); if (process.env.SHOTS) await d.page.screenshot({ path: `${process.env.SHOTS}/${engine}-${i}.png` }).catch(() => {}); } throw error; }
-finally { await app.stop(); }
+finally { await Promise.race([app.stop().catch(() => {}), new Promise(done => setTimeout(done, 5000))]); }
+process.exit(0);
