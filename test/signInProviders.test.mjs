@@ -444,6 +444,7 @@ test("iPhone account switching is visible in Family only after the parent gate, 
       "@/components/FamilyReaders": { useFamilyReaders: () => ({ profiles: [] }) },
       "@/components/ParentAccess": { useParentAccess: () => parent },
       "@/components/ParentGate": { ParentGate: blank },
+      "@/components/ParentHome": { BookserProCard: ({subscribed}) => subscribed ? "active-pro-management" : "new-offer" },
       "@/components/RoomControls": { SectionHeader: blank },
       "@/components/DeleteAccountCard": { DeleteAccountCard: blank },
     };
@@ -454,9 +455,12 @@ test("iPhone account switching is visible in Family only after the parent gate, 
     }
     deps["@/components/ProviderButtons"] = load(buttons);
     const Page = load(dashboard).default;
-    const view = () => renderToStaticMarkup(createElement(Page));
+    const view = (subscribed = false) => renderToStaticMarkup(createElement(Page, { subscribed }));
+    assert.doesNotMatch(view(true), /active-pro-management|new-offer/);
     assert.doesNotMatch(view(), /sign-in-apple/);
     parent.unlocked = true;
+    assert.match(view(true), /active-pro-management.*parent-sections/s);
+    assert.doesNotMatch(view(), /active-pro-management|new-offer/);
     assert.match(view(), /sign-in-apple.*sign-in-google/s);
     assert.ok(view().includes(PROFILE_COPY[language].apple));
     auth.user.isAnonymous = true;

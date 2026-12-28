@@ -53,6 +53,9 @@ const mocks = {
   "@/components/Toast": "export const ToastProvider = ({children}) => children",
   "@/components/FamilyReaders": 'export const FamilyReaders = ({children}) => children, useFamilyReaders = () => ({ profiles: fixture.profiles })',
   "@/components/ParentAccess": "export const ParentAccessProvider = ({children}) => children, useParentAccess = () => ({access: {}, unlocked: fixture.unlocked, captureApproval: () => () => !!fixture.unlocked})",
+  "@/shyrak/Bookser": 'export const Bookser = () => "mascot"',
+  "@/assets/objects/book.webp": 'export default "/book.webp"',
+  "./ParentHome.css": "",
   "@/components/ParentGate": 'export const ParentGate = ({purpose}) => "pin-" + purpose',
   "@/lib/parentGate": "export const needsSetupAtSignIn = () => false",
   "@/components/classroom/StudentPanel": 'export default () => "student-zone"',
@@ -124,6 +127,11 @@ function render(path, options = {}) {
     if (id !== "react/jsx-runtime" || !taps.length) return require(id);
     const runtime = require(id);
     const interact = create => (tag, props, key) => {
+      // Invoke the callback while the owning page renders, as in readingStart.test.
+      if (typeof tag === "function" && props?.onDetails && taps[0] === "open-pro") {
+        taps.shift();
+        props.onDetails();
+      }
       if (tag === "button" && !props.disabled && taps.length) {
         const children = [].concat(props.children);
         if (props["aria-label"] === taps[0] || children.some(node => node?.props?.children === taps[0])) {
@@ -192,18 +200,25 @@ test("new and shared families can pick a free book before choosing their reader"
   }
 });
 
-test("entering the parent PIN opens family controls, not the offer, even during a StoreKit outage", async () => {
+test("only an approved parent sees the Pro card and must choose it before the offer, even during a StoreKit outage", async () => {
   assert.match(await render("/pro?profile=abc"), /pin-dashboard/);
   assert.doesNotMatch(await render("/pro"), /Bookser Pro/);
   assert.match(await render("/pro", { consent: false, unlocked: true }), /parent-consent/);
   const billing = /Bookser Pro|тариф|оплат|покупк|подписк|төлем|сатып алу|жазылым|subscription|payment|purchase|₸/i;
-  for (const [language, choice] of [["ru", "Полная библиотека и восстановление доступа"],
-    ["kk", "Толық кітапхана және қолжетімділікті қалпына келтіру"], ["en", "Explore the full library or restore access"]]) {
+  for (const [language, choice] of [["ru", "Подробнее"], ["kk", "Толығырақ"], ["en", "Learn more"]]) {
+    const c = SUBSCRIPTION_COPY[language];
+    assert.doesNotMatch(await render("/pro", { language }), billing);
+    for (const path of ["/", "/library", "/profiles", "/intro"]) {
+      assert.doesNotMatch(await render(path, { unlocked: true, language }), billing);
+    }
     const pin = gateCopy[language];
     assert.doesNotMatch([pin.createWhy, pin.why, pin.purpose.review, pin.purpose.dashboard].join(" "), billing);
     for (const access of ["locked", "unreachable"]) {
       const approved = await render("/pro", { unlocked: true, language, access });
-      assert.doesNotMatch(approved, billing);
+      assert.equal(approved.match(/Bookser Pro/g)?.length, 1);
+      assert.match(approved, /<button[^>]+class="bp-card"[^>]*>.*Bookser Pro.*bp-action.*?<\/button>/s);
+      assert.ok(approved.indexOf("bp-card") < approved.indexOf("bp-menu"));
+      for (const label of [c.restore,c.select,c.choose,"₸"]) assert.ok(!approved.includes(label));
       assert.ok(approved.includes(PARENT_COPY[language].dashboard));
       assert.ok(approved.includes(PARENT_COPY[language].deleteAccount));
       assert.ok(approved.includes(choice));
@@ -211,13 +226,13 @@ test("entering the parent PIN opens family controls, not the offer, even during 
       assert.ok(!approved.includes(SUBSCRIPTION_COPY[language].headline));
       if (access === "unreachable") assert.ok(approved.includes(SUBSCRIPTION_COPY[language].retry));
     }
-    const details = await render("/pro", { unlocked: true, language, taps: [choice] });
+    const details = await render("/pro", { unlocked: true, language, taps: ["open-pro"] });
     assert.match(details, /Bookser Pro/);
-    const c = SUBSCRIPTION_COPY[language];
     for (const text of [c.restore, c.select, c.headline]) assert.ok(details.includes(text));
-    const back = await render("/pro", { unlocked: true, language, taps: [choice, c.back] });
+    const back = await render("/pro", { unlocked: true, language, taps: ["open-pro", c.back] });
     assert.ok(back.includes(choice));
-    assert.doesNotMatch(back, billing);
+    assert.match(back, /bp-card/);
+    for (const label of [c.select, c.restore, c.headline, "₸"]) assert.ok(!back.includes(label));
   }
 });
 

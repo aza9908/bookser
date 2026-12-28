@@ -29,13 +29,14 @@ import { PhoneticReport } from "@/components/PhoneticReport";
 import { ParentRewardsManager } from "@/components/ParentRewardsManager";
 import { TiynExplainer } from "@/components/TiynExplainer";
 import { ParentGate } from "@/components/ParentGate";
+import { BookserProCard } from "@/components/ParentHome";
 import { SubscriptionCard } from "@/components/SubscriptionCard";
 import { DeleteAccountCard } from "@/components/DeleteAccountCard";
 import { useParentAccess } from "@/components/ParentAccess";
 import { PRIVACY_URL, SUPPORT_URL, TERMS_URL } from "@/lib/legal";
 import { CREDITS_PATH } from "@/lib/bookCredits";
 
-export default function DashboardPage() {
+export default function DashboardPage({ subscribed = false }: { subscribed?: boolean }) {
   const { language } = useGuidePreferences();
   const c = PARENT_COPY[language];
   const languages = LIBRARY_COPY[language].languages;
@@ -93,6 +94,8 @@ export default function DashboardPage() {
     <main className="section-shell report-shell">
       <SectionHeader title={c.dashboard} onBack={() => navigate("/profiles")} />
 
+      {subscribed && !billingOpen &&
+        <BookserProCard language={language} subscribed onOpen={() => setBillingOpen(true)} />}
       <div className="parent-sections" role="group" aria-label={c.dashboard}>
         <button type="button" aria-pressed={!billingOpen} onClick={() => setBillingOpen(false)}>
           <Users size={20} aria-hidden="true" />{c.family}
