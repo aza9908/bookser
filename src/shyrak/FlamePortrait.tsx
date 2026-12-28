@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { SHYRAK_ASSETS } from "./assets";
+import { rigStill, rigStillSet } from "./bookserRig";
+import { skinById } from "./drawShyrak";
 import type { Outfit } from "./flameGifts";
 import "./flamePortrait.css";
 
@@ -11,7 +13,7 @@ export function FlamePortrait({ skin, charm }: { skin: string; charm?: Outfit["c
   const fallback = skin === "gold" ? "classic" : skin;
   return <span className="flame-portrait" data-skin={skin} aria-hidden="true">
     <img className={failed ? "fp-fallback" : "fp-full"} alt="" draggable={false} width={failed ? 300 : 1018} height={failed ? 300 : 1280}
-      src={failed ? SHYRAK_ASSETS.skinImage(fallback) : "/shyrak/bookser/rig/still.webp"}
+      src={failed ? SHYRAK_ASSETS.skinImage(fallback) : rigStill(skinById(skin).id)} srcSet={failed ? undefined : rigStillSet(skinById(skin).id)} sizes="240px"
       onError={failed ? undefined : () => setFailed(true)} />
     {!failed && !charm && <svg viewBox="0 0 100 100" className="fp-detail" fill="none">
       {skin === "moon" && <path d="M24 24a5 5 0 1 1-4-9q-3 8 4 9M83 39a4 4 0 1 1-3-7q-2 6 3 7" fill="#d5ecff"/>}

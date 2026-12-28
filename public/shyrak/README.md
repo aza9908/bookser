@@ -40,4 +40,10 @@ blurred or cropped, no upscaling.
   scripts/shyrak-media/rig_cut.py into body (pupils and mouth painted out), pupils, mouth, the real spark,
   and the still (first paint, reduced motion). Graded in the cut (rig_cut.py --contrast 0.3 --saturation 0.22:
   gentle S-curve, livelier oranges, cream body hue kept). Geometry in src/shyrak/bookserRig.json.
+- bookser/rig (HD, 2026-12-28): the same drawing at 1920 px (rig/s: 480 px) with a clean outline and deep fire
+  colours, and one full set for every flame (moon/, emerald/, amethyst/, gold/; the mouth is shared). Made by
+  scripts/shyrak-media/rig-hd/: master.py (outline and size), parts.py (mouth and pupils), grade.py (colours),
+  compose.py and export.py (stills and WebP). The colours are in the files: no CSS filter over the canvas.
+- scene-forest (2026-12-28): the recorded flame and the blurred scraps of the old controls are taken out of every
+  frame (scripts/shyrak-media/rig-hd/plate.py, film.py), so the live Bookser stands over the logs in every flame.
 For the standalone 4K file run node scripts/shyrak-media/prepare-intro.mjs. Vite also assembles it automatically before development and release builds, with SHA-256 verification.
