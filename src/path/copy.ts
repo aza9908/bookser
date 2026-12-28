@@ -34,7 +34,7 @@ const ru = {
   phrase: {
     text: "Я люблю читать!", say: "Прочитай мне вслух:", tap: "Нажми и читай", asking: "Разреши микрофон", listening: "Слушаю тебя",
     stuck: "Не расслышал. Нажми на слово", noMic: "Микрофон не включился. Читай и нажимай на слова", done: "Здорово! Я всё слышу",
-    rule: "Дочитай сказку и получи монеты", go: "Читать сказку",
+    rule: "За каждую страницу монеты", go: "Читать сказку",
   },
   tour: [
     ["Это твой дом", "Тут всегда ждёт сказка. Теперь нажми «Книги»"],
@@ -65,7 +65,7 @@ const ru = {
   },
   page: { listen: "Слушать", stop: "Стоп" },
   finish: {
-    title: "Сказка прочитана!", again: "Прочитали ещё раз!", next: "Дальше", retell: "Рассказать сказку Bookser", noNew: "За эту сказку монеты уже есть. Новая сказка принесёт ещё!",
+    title: "Сказка прочитана!", whole: "За всю сказку", part: "За это чтение", again: "Прочитали ещё раз!", next: "Дальше", retell: "Рассказать сказку Bookser", noNew: "За эту сказку монеты уже есть. Новая сказка принесёт ещё!",
     cap: "На сегодня монет хватит. Завтра будет больше!", saved: "Уже в кошельке", total: "Всего монет", left: (page: number) => `Место сохранено: страница ${page}`,
   },
   parent: {
@@ -109,7 +109,7 @@ const kk: Copy = {
   phrase: {
     text: "Мен оқығанды жақсы көремін!", say: "Маған дауыстап оқып бер:", tap: "Бас та, оқы", asking: "Микрофонға рұқсат бер", listening: "Сені тыңдап тұрмын",
     stuck: "Анық естімедім. Сөзді бас", noMic: "Микрофон қосылмады. Оқып, сөздерді басып отыр", done: "Керемет! Бәрін естіп тұрмын",
-    rule: "Ертегіні соңына дейін оқып, монета ал", go: "Ертегі оқу",
+    rule: "Әр бет үшін монета беріледі", go: "Ертегі оқу",
   },
   tour: [
     ["Бұл сенің үйің", "Мұнда әрқашан ертегі күтіп тұрады. Енді «Кітаптар» батырмасын бас"],
@@ -140,7 +140,7 @@ const kk: Copy = {
   },
   page: { listen: "Тыңдау", stop: "Тоқтату" },
   finish: {
-    title: "Ертегі оқылды!", again: "Тағы бір рет оқыдық!", next: "Әрі қарай", retell: "Ертегіні Bookser-ге айтып беру", noNew: "Бұл ертегі үшін монета берілген. Жаңа ертегі тағы әкеледі!",
+    title: "Ертегі оқылды!", whole: "Бүкіл ертегі үшін", part: "Осы оқу үшін", again: "Тағы бір рет оқыдық!", next: "Әрі қарай", retell: "Ертегіні Bookser-ге айтып беру", noNew: "Бұл ертегі үшін монета берілген. Жаңа ертегі тағы әкеледі!",
     cap: "Бүгінге монета жетеді. Ертең тағы болады!", saved: "Әмиянда", total: "Барлық монета", left: page => `Орның сақталды: ${page}-бет`,
   },
   parent: {
@@ -182,7 +182,7 @@ const en: Copy = {
   phrase: {
     text: "I love reading!", say: "Read this aloud to me:", tap: "Tap and read", asking: "Allow the microphone", listening: "I’m listening",
     stuck: "I didn’t catch that. Tap the word", noMic: "The microphone is off. Read and tap the words", done: "Great! I can hear you",
-    rule: "Finish a story and get coins", go: "Read a story",
+    rule: "Coins for every page", go: "Read a story",
   },
   tour: [
     ["This is your home", "A story is always waiting here. Now tap Books"],
@@ -213,7 +213,7 @@ const en: Copy = {
   },
   page: { listen: "Listen", stop: "Stop" },
   finish: {
-    title: "Story finished!", again: "Read once more!", next: "Next", retell: "Tell Bookser the story", noNew: "You already have the coins for this story. A new one brings more!",
+    title: "Story finished!", whole: "For the whole story", part: "For this reading", again: "Read once more!", next: "Next", retell: "Tell Bookser the story", noNew: "You already have the coins for this story. A new one brings more!",
     cap: "That’s enough coins for today. More tomorrow!", saved: "In your wallet", total: "Coins in all", left: page => `Your place is saved: page ${page}`,
   },
   parent: {

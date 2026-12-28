@@ -1,5 +1,5 @@
 // The whole way through Bookser, as a family walks it: the front page, one button for the parent, the child, the code,
-// the first phrase, a tale read aloud, coins once at the end, the walk through the menu, books, rewards, the parents' page.
+// the first phrase, a tale read aloud, coins at the end of every page, the walk through the menu, books, rewards, the parents' page.
 // Then the ways that go wrong: a guest who wants to keep the coins, a forgotten code, a second child, signing out.
 // Run after the local-data build: VITE_BOOKSER_LOCAL_DATA=1 VITE_TELEGRAM_BOT_ID=1 npx vite build && node test/clearPath.browser.mjs
 // SHOTS=/dir keeps a picture of every step, SIZES=390x844,820x1180 picks the screens.
@@ -26,17 +26,19 @@ async function family(size, telegramId, run, name) {
     shot: async label => { if (process.env.SHOTS) { await page.waitForTimeout(650); await page.screenshot({ path: `${process.env.SHOTS}/${name}-${width}-${String(++step).padStart(2, "0")}-${label}.png` }); } },
     see: (selector, text) => (text ? page.locator(selector, { hasText: text }) : page.locator(selector)).first().waitFor({ timeout: 15000 }),
     code: async (code = CODE, root = "") => { for (const digit of code) await page.locator(`${root} .wy-keys button`.trim(), { hasText: digit }).first().click(); },
+    purse: async (where = ".sh-reader-hud") => Number((await page.locator(where + " [data-coin-target]").first().getAttribute("aria-label")).replace(/\D/g, "")),
     wallet: async () => Number((await page.locator(".wy-place-top .wy-coins").first().getAttribute("aria-label")).replace(/\D/g, "")),
     path: () => new URL(page.url()).pathname,
     signIn: async () => { await page.locator('[data-provider="telegram"]').click(); },
   };
-  /** Reads the open tale to its last word with the mocked recogniser; the coins page must follow by itself. */
+  /** Reads the open tale to its last word with the mocked recogniser: every page pays on its last word, the finish follows by itself. */
   h.readTale = async () => {
     await page.locator(".karaoke-word").first().waitFor({ timeout: 20000 });
     await page.waitForTimeout(800);
     const total = Number((await page.locator(".reader-page-caption").textContent()).match(/из (\d+)/)[1]);
     for (let i = 0; i < total; i++) {
       await page.waitForFunction(n => document.querySelector(".reader-page-caption")?.textContent.includes("стр. " + n + " "), i + 1, { timeout: 15000 });
+      const purse = await h.purse();
       const last = i === total - 1, done = last ? page.locator(".wy-finish") : page.locator(".sh-edge-next[data-ready]");
       let ok = false;
       for (let k = 0; k < 12 && !ok; k++) {
@@ -53,12 +55,17 @@ async function family(size, telegramId, run, name) {
         left: document.querySelectorAll(".sh-reader-page .karaoke-word:not(.word-verified)").length, now: document.querySelector(".word-current")?.textContent,
         dock: document.querySelector(".sh-reader-mic")?.textContent, says: document.querySelector(".sh-reader-says, .reader-hint")?.textContent, sheet: document.querySelector("[role=dialog]")?.textContent?.slice(0, 120),
       }))) + ` windows ${speech.windows}`);
+      if (last) continue;
+      const paid = await h.purse();
+      assert.ok(paid > purse, `page ${i + 1} pays on its last word: ${purse} → ${paid}`);
+      if (i === 0) { await page.waitForTimeout(260); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}-${width}-page-coins.png` }); }
     }
   };
-  /** The coins, then «Дальше» and the new card, if there is one. Returns what was shown. */
+  /** The sum of the tale, then «Дальше» and the new card, if there is one. Returns the sum. */
   h.takeCoins = async () => {
     await page.waitForTimeout(2300);
     const shown = Number((await page.locator(".wy-sum").textContent()).replace(/\D/g, ""));
+    await h.see(".wy-sum small", "За всю сказку"); assert.equal(await h.purse(".wy-finish"), shown, "a new child's wallet is the sum of the tale, nothing is counted twice");
     await h.shot("coins");
     await page.locator(".wy-finish .wy-big").click();
     const card = page.locator(".room-sheet .btn-primary");
@@ -110,7 +117,7 @@ for (const [i, size] of sizes.entries()) {
     assert.equal(h.path(), "/home");
     // The walk through the menu: home → books → rewards → home, once.
     await see(".wy-tour", "Это твой дом"); await shot("tour-1");
-    assert.equal(await h.wallet(), first, "the wallet holds exactly what the coins page showed");
+    assert.equal(await h.wallet(), first, "the wallet holds exactly what the pages and the finish showed");
     await page.locator('.wy-menu [data-tab="books"]').click(); await see(".wy-tour", "Это все сказки"); await shot("tour-2");
     await page.locator('.wy-menu [data-tab="rewards"]').click(); await see(".wy-tour", "Это твои награды"); await shot("tour-3");
     await page.locator('.wy-menu [data-tab="home"]').click(); await see(".wy-read"); await page.waitForTimeout(500);

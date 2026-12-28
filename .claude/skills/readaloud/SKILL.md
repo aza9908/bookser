@@ -629,8 +629,13 @@ The default shell's screens from the front page to the parents' page are one set
 `Rewards`, `Who`, `Save` (a guest keeps the coins), `Parents`. All words are in `copy.ts` (ru/kk/en), all styles under
 `.wy-*` (`path.css`, `places.css`, `parents.css`, `front.css`, `reader.css`). The classic shell keeps the old pages.
 - One «Назад» (`Back`) in one place on every screen; a menu of three (Дом, Книги, Награды), below on touch, on top with a mouse.
-- Coins are paid page by page on the server as before but shown ONCE, on `Finish`, right after the last word
-  (`endTale` in `ReadingPage`). Nothing interrupts a tale; retelling and questions come after the coins, by choice.
+- Coins land at the end of EVERY page (owner, 2026-12-28 evening; for a few hours they were shown once per tale): on the
+  page's last word `coinRain` sends them from the words to the wallet and the medallion says «+18» (`showAward` in
+  `ReadingPage`). The last page opens `Finish` on that same word, so its coins and the tale's bonus fly there; the big number
+  is the sum of the whole reading («За всю сказку», or «За это чтение» for a tale begun another day or read before), the
+  wallet only grows by what the child has not seen yet. A new level's coins wait for the finish or for leaving.
+  A page whose save failed keeps its coins on screen and is paid with the next save (`unpaidPages`, `payLatePages`).
+  Nothing interrupts a tale; retelling and questions come after the finish, by choice.
 - The page's last word closes its phrase after 0.24 s of quiet instead of 0.4-0.72 s (`ReadingAudio.tuning.pageEndPause`),
   but only when the newest answer holds every word left on the page exactly and in full (`ReadingFocus.heardToEnd`).
   The marker (`motionTarget`) is not the test: it also moves on half of a word («спаси» for «спасибо»), and a child
