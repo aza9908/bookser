@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { chromium, webkit } from "playwright-core";
 import { preview } from "vite";
 import { createApp } from "../../server/app.mjs";
+import { webBooks } from "../../server/webBooks.mjs";
 import { createStore, openDatabase, RequestError } from "../../server/store.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -58,7 +59,8 @@ export async function start({ books, withOlderReader = false, engine = "chromium
   }
   createStore(db).commit(uid, [], writes);
   db.close();
-  const app = createApp({ file, origin: base, verifyIdentity: async (token, googleOnly) => {
+  // Page photos and scans are read as on the live server: by its own Tesseract (BOOKSER_TESSERACT_BIN), never by a provider.
+  const app = createApp({ file, origin: base, books: webBooks(), verifyIdentity: async (token, googleOnly) => {
     if (token === "fixture-guest" && !googleOnly) return { uid, isAnonymous: true };
     throw new RequestError(401, "unauthenticated");
   },
