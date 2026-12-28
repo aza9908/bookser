@@ -173,8 +173,8 @@ try {
   assert.equal(await sheet.locator("input[capture]").count(), 0, "a second book has no inherited approval");
   await button("Текст", sheet.getByRole("group", { name: "Откуда сказка" })).click();
   await sheet.getByLabel("Текст сказки").fill("Ерте, ерте, ертеде бір түлкі өмір сүріпті. Ол орманда қырғауылды көріпті. Түлкі қырғауылға жақындап, оған әдемі сөздер айтыпты. Қырғауыл ағаштың басына ұшып кетіпті.");
-  assert.equal(await button("Қазақша", languages).getAttribute("aria-pressed"), "true");
   await sheet.getByText("определили по буквам", { exact: false }).waitFor();
+  assert.equal(await button("Қазақша", languages).getAttribute("aria-pressed"), "true");
   await languages.scrollIntoViewIfNeeded();
   await shot("7-kazakh");
   await button("Файл PDF", sheet.getByRole("group", { name: "Откуда сказка" })).click();

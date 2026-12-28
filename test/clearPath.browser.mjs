@@ -83,7 +83,7 @@ async function family(size, telegramId, run, name) {
   };
   try {
     await run(h);
-    const real = errors.filter(e => !/ERR_|403|404|503|Failed to load/.test(e));
+    const real = errors.filter(e => !/ERR_|403|404|503|Failed to load|Refused to display|access control|WebSocket/.test(e)); // a test address, no live services
     assert.deepEqual(real, [], "no errors on the page");
     console.log(`✓ ${name} ${width}×${height}`);
   } catch (error) {
@@ -177,7 +177,7 @@ for (const [i, size] of sizes.entries()) {
     await page.locator("[aria-controls=wy-fold-account]").click(); await page.locator(".wy-account .wy-plain").first().click(); await see("#wy-name"); assert.equal(await page.locator("#wy-name").inputValue(), "Дана");
     await page.locator(".wy-ages button", { hasText: "8" }).first().click(); await page.locator(".wy-gold").click(); await see(".wy-week small", "8 лет");
     if (await page.locator("[aria-controls=wy-fold-account]").getAttribute("aria-expanded") !== "true") await page.locator("[aria-controls=wy-fold-account]").click();
-    await page.locator(".wy-account .wy-plain").nth(1).click(); await see(".wy-keys"); await h.code("4321"); await see(".wy-kids"); await shot("new-code");
+    await page.locator(".wy-account .wy-plain", { hasText: "Сменить код" }).click(); await see(".wy-keys"); await h.code("4321"); await see(".wy-kids"); await shot("new-code");
     // Forgotten: sign in once more and make a new one.
     await page.locator(".wy-back").click(); await see("#wy-who"); await page.locator(".wy-quiet").nth(1).click(); await see(".wy-gate"); await h.code(CODE, ".wy-gate"); await see(".wy-gate .wy-error");
     await page.locator(".wy-gate .wy-link", { hasText: "Забыли код?" }).click(); await see(".wy-gate .wy-gold"); await shot("forgot");
