@@ -127,8 +127,10 @@
   display:grid; gap:7px; margin:0 0 14px; padding:12px 14px 10px; border-radius:22px; color:#fff9e9;
   background:radial-gradient(ellipse 90% 120% at 50% 0%,#3f8274,#17605c 55%,#103f47); box-shadow:0 7px 16px #113d3e24,inset 0 1px 0 #c6f9db40;
 }
-.ra-lane { display:grid; grid-template-columns:78px minmax(0,1fr) 78px; align-items:center; gap:8px; min-height:42px; }
-.ra-lane > b { min-width:0; overflow-wrap:anywhere; font-size:1rem; font-weight:800; line-height:1.1; }
+.ra-lane { display:grid; grid-template-columns:max-content minmax(0,1fr) 78px; align-items:center; gap:8px; min-height:42px; }
+.ra-lane > b { font-size:1rem; font-weight:800; line-height:1.1; white-space:nowrap; }
+/* Both names take the room of the longest one: the two tracks start at the same line and no name is cut. */
+.ra-lane > b::after { content:attr(data-widest); display:block; height:0; overflow:hidden; visibility:hidden; }
 .ra-lane > small { display:flex; justify-content:flex-end; font-size:.94rem; font-weight:750; color:#d9efe9; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .ra-lane > small svg { width:24px; height:24px; padding:4px; border-radius:50%; color:#0c4038; background:#a9f0c9; stroke-width:4; }
 .ra-track { --size:40px; position:relative; display:block; height:42px; }
@@ -180,7 +182,7 @@
 .ra-results > p { font-size:.97rem; text-wrap:pretty; }
 @media(max-width:380px) {
   .ra-race { padding-inline:10px; }
-  .ra-lane { grid-template-columns:70px minmax(0,1fr) 70px; gap:6px; }
+  .ra-lane { grid-template-columns:max-content minmax(0,1fr) 70px; gap:6px; }
   .ra-lane > b { font-size:clamp(.8rem,3.9vw,.94rem); } .ra-lane > small { font-size:.86rem; }
   .ra-options { padding:0 12px; }
   .ra-options button { padding:14px 0; gap:10px; }
