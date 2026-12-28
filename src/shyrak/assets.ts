@@ -19,7 +19,7 @@ export interface SceneMedia { uhd: string[]; hq: string[]; lite: string[]; poste
 // The same versioned clips are used by the intro, the home screen and the reader.
 // Capacitor reads the literal filenames from its bundle.
 const revision = (name: string) => isNativeApp ? ""
-  : name === "scene-forest" ? "?v=glow8"
+  : name === "scene-forest" ? "?v=clear1"
   : name === "intro-story" ? "?v=story14c"
   : name === "narration-ru" ? "?v=voice-ru-9cad0768"
   : name === "narration" ? "?v=voice15a" : "";
@@ -32,7 +32,8 @@ const scene = (name: string, still = name): SceneMedia => ({
 });
 
 export const SHYRAK_ASSETS = {
-  /** Home and talk: the night forest with the campfire and the live Shyraq (8.2 s, 30 fps, 160° gaze sweep). */
+  /** Home, welcome and talk: the night forest and the campfire, 8.2 s, 30 fps (scripts/shyrak-media/rig-hd/plate.py, film.py:
+   *  the recorded flame and the blurred controls are gone from every frame; the live Bookser stands over the fire). */
   forest: scene("scene-forest"),
   /** The same picture timeline is shared by three complete, local narration tracks. */
   story: scene("intro-story", "intro-1"),

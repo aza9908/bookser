@@ -3,14 +3,12 @@
 .bookser { --voice-level: 0; position: relative; display: inline-block; width: 100%; aspect-ratio: 796 / 952; line-height: 0; vertical-align: bottom; }
 .bookser .bookser-still { position: absolute; left: 11.57%; top: 9.68%; width: 76.86%; height: auto; display: block;
   filter: drop-shadow(0 0 6px #ffb35a88); }
-/* Grade the live frame and still together so the first blink keeps its colour. */
-/* Growth widens the light spill more than it lifts the highlights, so that
-   the eyes stay legible against the creamy centre even at full strength. */
-.bookser:not(.bookser-skin) {
-  --ember: #ff9639;
-  filter: saturate(1.85) contrast(1.025) brightness(calc(1.035 + var(--reading-light, 0) * .035));
-  transition: filter 1.2s ease-out;
-}
+/* The colours are in the pictures themselves (rig-hd/): no filter over the live canvas. */
+.bookser { --ember: #ff9639; }
+.bookser[data-skin="moon"] { --ember: #7fa6ff; }
+.bookser[data-skin="emerald"] { --ember: #4fe0a0; }
+.bookser[data-skin="amethyst"] { --ember: #b98aff; }
+.bookser[data-skin="gold"] { --ember: #ffc94a; }
 .bookser[data-expression="cold"] { --ember: #4cb9ff; }
 .bookser[data-expression="angry"] { --ember: #ff4424; }
 .bookser[data-expression="proud"] { --ember: #ffd04c; }
@@ -23,11 +21,11 @@
   transition: color .65s ease, opacity 1.2s ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
-  .bookser:not(.bookser-skin), .bookser[data-expression]::before { transition: none; }
-  .bookser[data-expression="cold"]:not(.bookser-skin) { filter: hue-rotate(176deg) saturate(2.2); }
-  .bookser[data-expression="angry"]:not(.bookser-skin) { filter: hue-rotate(-30deg) saturate(2.7); }
-  .bookser[data-expression="proud"]:not(.bookser-skin) { filter: hue-rotate(12deg) saturate(2.4); }
-  .bookser[data-expression="surprised"]:not(.bookser-skin) { filter: hue-rotate(-50deg) saturate(1.45); }
+  .bookser[data-expression]::before { transition: none; }
+  .bookser[data-expression="cold"] .bookser-still { filter: hue-rotate(176deg) saturate(1.2); }
+  .bookser[data-expression="angry"] .bookser-still { filter: hue-rotate(-24deg) saturate(1.3); }
+  .bookser[data-expression="proud"] .bookser-still { filter: hue-rotate(10deg) saturate(1.2); }
+  .bookser[data-expression="surprised"] .bookser-still { filter: hue-rotate(-44deg); }
 }
 .bookser .bookser-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .bookser[data-live] .bookser-still { opacity: 0; }
@@ -37,8 +35,6 @@ html:not(.dark) .bookser:not(.shyraq-real *) .bookser-still { filter: drop-shado
 /* Inside the shared avatar box (ShyraqAvatar, a square): he stands centred, his base near the bottom. */
 .shyraq-real .shyraq-rig { position: relative; }
 .shyraq-real .bookser { position: absolute; top: 2%; left: 50%; height: 98%; width: auto; transform: translateX(-50%); }
-.bookser-skin { aspect-ratio: 1; }
-.bookser-skin img { width: 100%; height: 100%; object-fit: contain; }
 /* On light pages he stands on a dark-brown plate with a copper ring (the Market card he comes from). */
 html:not(.dark) .shyraq-real .shyraq-rig { background: radial-gradient(circle at 50% 45%, #3a2618, #1a100a 72%); border-radius: 50%;
   box-shadow: 0 0 0 3px #a8703f, 0 4px 10px #3a241455; }
