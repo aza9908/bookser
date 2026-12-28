@@ -78,20 +78,21 @@ try {
   };
   const sheet = page.getByRole("dialog", { name: "Добавить свою книгу" });
   const button = (name, scope = sheet) => scope.getByRole("button", { name, exact: true });
+  // «Книги» → «Мои»: photos and a PDF stand side by side; each leads to what it says.
+  const add = async (tab, which) => { await tab.getByRole("tab").nth(2).click(); await tab.locator(which === "photo" ? ".add-book" : ".add-file").click(); };
   const consent = async dialog => {
     const before = asked.length;
-    await dialog.locator("details summary").click();
-    const notice = await dialog.locator("details").innerText();
+    const notice = await dialog.locator(".tale-ask").innerText();
     assert.match(notice, /Bookser/);
     assert.doesNotMatch(notice, /Google Gemini/);
     assert.equal(await dialog.locator("input[capture]").count(), 0);
-    await dialog.locator("details button").click();
+    await dialog.locator(".tale-ask .btn-primary").click();
     await dialog.locator("input[capture]").waitFor({ state: "attached" });
     assert.equal(asked.length, before, "permission alone never sends material");
   };
 
   await page.goto(base + "/library?profile=reader");
-  await page.getByRole("button", { name: "Добавить", exact: true }).click();
+  await add(page, "photo");
   await passParentGate(page, sheet);
   await sheet.getByText("Своя сказка", { exact: true }).waitFor();
   await consent(sheet);
@@ -104,7 +105,10 @@ try {
   await sheet.getByLabel("Название").fill("Заюшкина избушка");
   const languages = sheet.getByRole("group", { name: /Язык сказки/ });
   assert.equal(await button("Русский", languages).getAttribute("aria-pressed"), "true");
-  assert.ok(await button("Дальше: страницы").isDisabled(), "the copyright box comes first");
+  // The button never lies dead: it shows what is still missing.
+  await button("Дальше: страницы").click();
+  await sheet.locator(".tale-rights[data-missing]").waitFor();
+  assert.equal(await sheet.locator(".tale-fits").count(), 0, "the copyright box comes first");
   await sheet.getByText(/Это моя сказка или книга в общественном достоянии/).click();
   await sheet.getByText("Сказка видна только вашей семье", { exact: false }).waitFor();
   await shot("2-text");
@@ -164,7 +168,7 @@ try {
   await modes.waitFor({ state: "hidden" });
 
   // Kazakh is recognised by its letters; a DOCX file and Wikisource fill the text.
-  await page.getByRole("button", { name: "Добавить", exact: true }).click();
+  await add(page, "file");
   await passParentGate(page, sheet);
   assert.equal(await sheet.locator("input[capture]").count(), 0, "a second book has no inherited approval");
   await button("Текст", sheet.getByRole("group", { name: "Откуда сказка" })).click();
@@ -173,11 +177,15 @@ try {
   await sheet.getByText("определили по буквам", { exact: false }).waitFor();
   await languages.scrollIntoViewIfNeeded();
   await shot("7-kazakh");
-  await button("Файл", sheet.getByRole("group", { name: "Откуда сказка" })).click();
+  await button("Файл PDF", sheet.getByRole("group", { name: "Откуда сказка" })).click();
   const docx = zipSync({ "word/document.xml": strToU8(`<w:document><w:body><w:p><w:r><w:t>Once upon a time a little red hen found some wheat.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">"Who will help me plant it?" she asked. "Not I," said the cat. "Not I," said the dog.</w:t></w:r></w:p></w:body></w:document>`) });
   await sheet.locator('input[type="file"]').setInputFiles({ name: "The Little Red Hen.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: Buffer.from(docx) });
   await sheet.getByText(/^Файл прочитан: \d+ слов/).waitFor();
   assert.equal(await button("English", languages).getAttribute("aria-pressed"), "true");
+  assert.equal(await sheet.getByLabel("Название").inputValue(), "The Little Red Hen");
+  // With a book taken only the check is left; «Назад» leads to the choice again.
+  assert.equal(await sheet.getByRole("group", { name: "Откуда сказка" }).count(), 0);
+  await button("Назад").click();
   await button("Викитека", sheet.getByRole("group", { name: "Откуда сказка" })).click();
   await sheet.getByLabel("Название сказки").fill("Теремок");
   await button("Русский", languages).click();
@@ -193,7 +201,8 @@ try {
   await sheet.getByLabel("Текст сказки").fill("Жил-был кот. Кот сказал: блядь, опять этот дождь идёт и идёт. Кот пошёл домой и лёг спать на тёплую печку.");
   await sheet.getByLabel("Название").fill("Кот");
   // A Wikisource text ticked the box; typing another text takes the tick back.
-  assert.ok(await button("Дальше: страницы").isDisabled());
+  await button("Дальше: страницы").click();
+  await sheet.locator(".tale-rights[data-missing]").waitFor();
   await sheet.getByText(/Это моя сказка или книга в общественном достоянии/).click();
   await button("Дальше: страницы").click();
   await sheet.getByRole("alert").filter({ hasText: "Эту сказку добавить не получится" }).waitFor();
@@ -225,7 +234,7 @@ try {
     const tab = await other.newPage();
     tab.on("pageerror", error => errors.push(error.stack || error.message));
     await tab.goto(base + "/library?profile=reader");
-    await tab.getByRole("button", { name: copy.add, exact: true }).click();
+    await add(tab, "photo");
     const own = tab.getByRole("dialog", { name: copy.dialog });
     const pad = tab.getByRole("group", { name: copy.digits, exact: true });
     for (const digit of PARENT_CODE) await button(digit, pad).click();

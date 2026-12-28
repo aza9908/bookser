@@ -70,7 +70,7 @@ const ru = {
   },
   parent: {
     title: "Для родителей", add: "Добавить ребёнка", week: "Неделя", asks: "Ждут вашего ответа", report: "Отчёт о чтении", hard: "Трудные слова", hardNone: "Появятся после первой сказки",
-    prizes: "Награды и цены", history: "История чтения", account: "Аккаунт и код", edit: "Имя и возраст", newCode: "Сменить код", out: "Выйти", sureOut: "Точно выйти?", settings: "Язык, звук и тема", plan: "Подписка",
+    prizes: "Награды и цены", history: "История чтения", account: "Аккаунт и код", edit: "Имя и возраст", newCode: "Сменить код", arena: "Игра онлайн в арене", arenaHint: "Соперник видит только баллы", out: "Выйти", sureOut: "Точно выйти?", settings: "Язык, звук и тема", plan: "Подписка",
     codeSaved: "Новый код сохранён", saved: "Сохранено", coins: "Как даются монеты", signIn: "Войти в аккаунт",
     signInHint: "Чтобы чтение и монеты не потерялись, если телефон сменится.",
     minutes: (n: number) => ruPlural(n, "минута", "минуты", "минут"), words: (n: number) => ruPlural(n, "слово", "слова", "слов"), tales: (n: number) => ruPlural(n, "сказка", "сказки", "сказок"),
@@ -145,7 +145,7 @@ const kk: Copy = {
   },
   parent: {
     title: "Ата-анаға", add: "Бала қосу", week: "Апта", asks: "Жауабыңызды күтіп тұр", report: "Оқу есебі", hard: "Қиын сөздер", hardNone: "Алғашқы ертегіден кейін шығады",
-    prizes: "Сыйлықтар мен баға", history: "Оқу тарихы", account: "Аккаунт пен код", edit: "Аты мен жасы", newCode: "Кодты ауыстыру", out: "Шығу", sureOut: "Шынымен шығасыз ба?", settings: "Тіл, дыбыс және түс", plan: "Жазылым",
+    prizes: "Сыйлықтар мен баға", history: "Оқу тарихы", account: "Аккаунт пен код", edit: "Аты мен жасы", newCode: "Кодты ауыстыру", arena: "Сайыста онлайн ойнау", arenaHint: "Қарсылас тек ұпайларды көреді", out: "Шығу", sureOut: "Шынымен шығасыз ба?", settings: "Тіл, дыбыс және түс", plan: "Жазылым",
     codeSaved: "Жаңа код сақталды", saved: "Сақталды", coins: "Монета қалай беріледі", signIn: "Аккаунтқа кіру",
     signInHint: "Телефон ауысса да, оқылғаны мен монеталар жоғалмайды.",
     minutes: () => "минут", words: () => "сөз", tales: () => "ертегі",
@@ -218,7 +218,7 @@ const en: Copy = {
   },
   parent: {
     title: "For parents", add: "Add a child", week: "This week", asks: "Waiting for your answer", report: "Reading report", hard: "Tricky words", hardNone: "They appear after the first story",
-    prizes: "Rewards and prices", history: "Reading history", account: "Account and code", edit: "Name and age", newCode: "Change the code", out: "Sign out", sureOut: "Really sign out?", settings: "Language, sound and theme", plan: "Subscription",
+    prizes: "Rewards and prices", history: "Reading history", account: "Account and code", edit: "Name and age", newCode: "Change the code", arena: "Online games in the arena", arenaHint: "An opponent only sees the scores", out: "Sign out", sureOut: "Really sign out?", settings: "Language, sound and theme", plan: "Subscription",
     codeSaved: "New code saved", saved: "Saved", coins: "How coins are earned", signIn: "Sign in",
     signInHint: "So reading and coins stay safe if the phone changes.",
     minutes: n => n === 1 ? "minute" : "minutes", words: n => n === 1 ? "word" : "words", tales: n => n === 1 ? "story" : "stories",

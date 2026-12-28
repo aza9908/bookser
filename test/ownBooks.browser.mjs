@@ -49,8 +49,7 @@ const recognize = async picture => {
 async function approve(page, sheet) {
   await passParentGate(page, sheet);
   assert.equal(await sheet.locator('input[capture]').count(), 0);
-  await sheet.locator("details summary").click();
-  await sheet.getByRole("button", { name: "Разрешаю для этой книги" }).click();
+  await sheet.locator(".tale-ask").getByRole("button", { name: "Разрешаю для этой книги" }).click();
   assert.equal(sentPictures.length, 0);
 }
 
@@ -96,30 +95,12 @@ try {
     await page.screenshot({ path: join(shots, `${name}.png`) });
   };
 
-  // 0. Home: «Добавить» in the dock, on the first screen, leads to the parent gate.
-  await page.goto(base + "/home?profile=reader");
-  const scan = page.getByRole("button", { name: "Добавить", exact: true });
-  await scan.waitFor({ timeout: 60000 });
-  await page.waitForTimeout(400);
-  const scanBox = await scan.boundingBox();
-  if (process.env.DEBUG_SHOT) { console.log(scanBox); await page.screenshot({ path: process.env.DEBUG_SHOT }); }
-  assert.ok(scanBox && scanBox.y >= 0 && scanBox.y + scanBox.height <= 844 && scanBox.x >= 0 && scanBox.x + scanBox.width <= 390, "the scan action is on the first screen of home");
-  await shot("0-home-scan");
-  await scan.click();
-  const homeSheet = page.getByRole("dialog", { name: "Добавить свою книгу" });
-  await approve(page, homeSheet);
-  await homeSheet.getByRole("button", { name: "Сфотографировать", exact: true }).waitFor();
-  assert.equal(await homeSheet.locator('input[type="file"][capture="environment"]').count(), 1, "the camera is available after approval");
-  await page.keyboard.press("Escape");
-  await homeSheet.waitFor({ state: "hidden" });
-
-  // 1. The shelf: «Добавить» is always in the dock, on the first screen, a fresh approval is needed.
-  await page.goto(base + "/library?profile=reader");
-  const add = page.getByRole("button", { name: "Добавить", exact: true });
-  await add.waitFor();
-  const addBox = await add.boundingBox();
-  assert.ok(addBox && addBox.y < 844 - 48 && addBox.x >= 0 && addBox.x + addBox.width <= 390, "the add card is on the first screen of the shelf");
-  assert.equal(await add.count(), 1, "one add action in the library");
+  // 1. The shelf: «Мои» offers photos and a PDF on the first screen, a fresh approval is needed for every book.
+  const shelf = async () => { await page.goto(base + "/library?profile=reader"); await page.getByRole("tab", { name: "Мои", exact: true }).click(); await page.locator(".wy-add").waitFor(); await page.waitForTimeout(300); };
+  await shelf();
+  const add = page.locator(".add-book");
+  for (const way of [add, page.locator(".add-file")]) { const box = await way.boundingBox(); assert.ok(box && box.y + box.height < 844 - 90 && box.x >= 0 && box.x + box.width <= 390, "both ways to add a book are on the first screen"); }
+  assert.equal(await add.count(), 1, "one place to add a book");
   assert.equal(await page.getByText("Чужая книга").count(), 0, "another family's book is never shown");
   await shot("1-shelf-add");
   await add.click();
@@ -137,8 +118,7 @@ try {
   const gallery = sheet.locator('input[type="file"][accept="image/*"]:not([capture])');
   await gallery.setInputFiles({ ...photos[1], name: "page.bin", mimeType: "application/octet-stream" });
   await rows.nth(1).waitFor();
-  await sheet.locator(".tale-sources button").filter({ hasText: "Файл" }).click();
-  await sheet.locator(".tale-file input").setInputFiles({ ...photos[2], name: "page", mimeType: "application/octet-stream" });
+  await gallery.setInputFiles({ ...photos[2], name: "page", mimeType: "application/octet-stream" });
   await rows.nth(2).waitFor();
   assert.equal(sentPictures.length, 0, "no picture is sent before the parent requests OCR");
   await sheet.getByRole("button", { name: "Страницу 2 позже", exact: true }).click();
@@ -148,7 +128,8 @@ try {
   await sheet.getByText("Здесь нет текста", { exact: true }).waitFor();
   await sheet.getByLabel("Текст со страницы 2").waitFor();
   assert.deepEqual(sentPictures, ["image/jpeg", "image/jpeg", "image/jpeg"], "photos are shrunk to JPEG before upload");
-  assert.equal(await sheet.getByRole("button", { name: "Дальше: проверить текст" }).count(), 0, "blank pages must not disappear silently");
+  assert.equal(await sheet.getByRole("button", { name: "Дальше: проверить текст" }).count(), 0);
+  await sheet.getByRole("button", { name: "Дальше без пустых страниц (1)", exact: true }).waitFor(); // blank pages must not disappear silently
   await sheet.getByLabel("Текст со страницы 3").fill("Дополнение");
   await sheet.getByRole("button", { name: "Дальше: проверить текст" }).waitFor();
   await sheet.getByRole("button", { name: "Убрать страницу 3", exact: true }).click();
@@ -192,10 +173,10 @@ try {
   await shot("5-modes");
   await page.keyboard.press("Escape");
   await modes.waitFor({ state: "hidden" });
-  const card = page.locator(`[aria-labelledby="shelf-family"] [data-book-id="${bookId}"]`).first();
+  const card = page.locator(`.wy-card[data-book-id="${bookId}"] .wy-card-open`);
   await card.waitFor();
-  assert.equal(await page.locator('[aria-labelledby="shelf-family"] [data-book-id]').first().getAttribute("data-book-id"), bookId, "new book leads the family shelf");
-  assert.equal(await add.count(), 1, "the dock still offers Add");
+  assert.equal(await page.locator(".wy-card[data-book-id]").first().getAttribute("data-book-id"), bookId, "the new book leads the family's shelf");
+  assert.equal(await add.count(), 1, "one more book can be added");
   await card.click();
   await modes.getByRole("button", { name: /Читаю вслух/ }).waitFor();
 
@@ -208,7 +189,7 @@ try {
   assert.ok(narrated.length > 0 && narrated.every(part => part.language === "ru"));
   assert.ok(narrated.every(part => !part.text.includes("малиновым")), "the next page is not synthesised before it is opened");
   await page.getByRole("button", { name: "Пауза", exact: true }).click();
-  await page.getByRole("button", { name: "К полке", exact: true }).click();
+  await page.locator(".wy-back").click();
 
   // 6. Reading alone: no microphone, size buttons, page turns, then questions.
   await card.click();
