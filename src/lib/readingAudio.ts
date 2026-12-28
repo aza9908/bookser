@@ -165,7 +165,7 @@ export class ReadingAudio {
     return item.retry ||= !!this.retrying?.();
   }
 
-  /** True once the page's last word has been heard (display focus, never credit). */
+  /** True once the page's last word has been heard in full (ReadingFocus.heardToEnd, never credit). */
   pageEnding?: () => boolean;
   private atPageEnd(item: Utterance) {
     const pause = ReadingAudio.tuning.pageEndPause;

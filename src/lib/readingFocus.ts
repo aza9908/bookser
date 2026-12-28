@@ -125,6 +125,12 @@ export class ReadingFocus {
     return index < heard ? 60 : clock.projectionInterval(index);
   }
 
+  /** The newest partial answer holds every word left on the page, each one exact and in full: no
+   * unfinished word («спаси» for «спасибо»), no forecast. The marker may get there earlier. */
+  get heardToEnd() {
+    return this.cursor.length > 0 && this.previousExact >= this.cursor.length;
+  }
+
   /** The last decision is cached. Polling the marker cannot spend a peak. */
   get motionTarget() {
     const hinted = this.disputed < 0 && !this.predict.paused ? this.stream.target(this.predict.now) : 0;

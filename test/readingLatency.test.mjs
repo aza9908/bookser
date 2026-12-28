@@ -7,6 +7,7 @@ import { runInNewContext } from "node:vm";
 import { transform } from "esbuild";
 import { VerifiedReadingCursor } from "../src/lib/verifiedReading.ts";
 import { MAX_PENDING_SECONDS, ReadingAudio } from "../src/lib/readingAudio.ts";
+import { ReadingFocus } from "../src/lib/readingFocus.ts";
 import { expectedWords } from "../src/lib/expectedWords.ts";
 import { pcm16Base64, toPcm16 } from "../src/lib/recordWave.ts";
 
@@ -924,6 +925,27 @@ test("a real pause starting just before the live window limit preserves the last
     const heard = [];
     audio.accept(last, answer(["сапар", 6.1], ["шегіпті", 6.64], ["артық", 7.34]), .3, text => heard.push(text));
     assert.deepEqual(heard, ["сапар шегіпті"], "keep the ending but reject a token starting in silence");
+  }
+});
+
+test("only a last word heard in full ends the page's phrase early, half of it keeps the reader's pause", () => {
+  for (const [language, text, half, whole] of [["ru", "Алдар сказал большое спасибо.", "спаси", "спасибо"], ["kk", "Балалар үйге қайтты.", "қайт", "қайтты"], ["en", "They went home together.", "toget", "together"]]) {
+    const cursor = new VerifiedReadingCursor(), words = text.split(" ");
+    cursor.setPage(words, 0, language);
+    const focus = new ReadingFocus(cursor);
+    focus.setPage(words, language);
+    const before = words.slice(0, -1).map(word => word.toLowerCase());
+    const say = last => {
+      const spoken = [...before, last], starts = spoken.map((_, i) => .2 + i * .5);
+      focus.heard(spoken, false, { base: 0, starts, ends: starts.map(at => at + .3), stableTail: spoken.length - 1 });
+      return focus.heardToEnd;
+    };
+    assert.equal(focus.heardToEnd, false, language + ": nothing was said yet");
+    assert.equal(say(half), false, language + ": «" + half + "» is not «" + whole + "»");
+    assert.ok(focus.focus >= words.length, language + ": the marker itself does accept the half, so it cannot be the test");
+    assert.equal(say(whole), true, language + ": the whole word");
+    focus.heard([], true, { base: 3 });
+    assert.equal(focus.heardToEnd, false, language + ": a new phrase starts from nothing");
   }
 });
 

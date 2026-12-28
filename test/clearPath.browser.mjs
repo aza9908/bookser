@@ -42,10 +42,17 @@ async function family(size, telegramId, run, name) {
       for (let k = 0; k < 12 && !ok; k++) {
         const rest = await page.locator(".sh-reader-page .karaoke-word:not(.word-verified)").allTextContents();
         speech.transcript = plain(rest.join(" "));
+        // The mocked voice stamps its words at the start of the audio. After a short word that is the previous word's
+        // sound, which never counts, so now and then one word could wait forever: pause and go on, as a child would.
+        if (k && k % 4 === 0 && await page.locator(".reader-live").count()) { await page.locator(".sh-reader-mic .reader-go").click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(400); }
         if (!(await page.locator(".reader-live").count())) await page.locator(".sh-reader-mic .reader-go").click({ timeout: 2000 }).catch(() => {});
         ok = await done.waitFor({ state: "visible", timeout: 4000 }).then(() => true, () => false);
       }
-      assert.ok(ok, `page ${i + 1} of ${total} was read to the end`);
+      assert.ok(ok, `page ${i + 1} of ${total} was read to the end ` + JSON.stringify(await page.evaluate(() => ({
+        page: document.querySelector(".reader-page-caption")?.textContent, live: !!document.querySelector(".reader-live"),
+        left: document.querySelectorAll(".sh-reader-page .karaoke-word:not(.word-verified)").length, now: document.querySelector(".word-current")?.textContent,
+        dock: document.querySelector(".sh-reader-mic")?.textContent, says: document.querySelector(".sh-reader-says, .reader-hint")?.textContent, sheet: document.querySelector("[role=dialog]")?.textContent?.slice(0, 120),
+      }))) + ` windows ${speech.windows}`);
     }
   };
   /** The coins, then «Дальше» and the new card, if there is one. Returns what was shown. */

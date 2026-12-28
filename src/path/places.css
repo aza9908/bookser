@@ -89,7 +89,7 @@
 @media (min-width: 560px) and (max-height: 520px) {
   .wy-place-top { min-height: 60px; padding-block: calc(5px + env(safe-area-inset-top)) 5px; }
   .wy-tale-now { grid-template-columns: 34% 1fr; } .wy-tale-now .book-jacket { width: 100%; min-width: 0; } .wy-tale-now > span:last-child { text-align: start; } .wy-tale-now strong { font-size: 19px; }
-  .wy-now { gap: 7px; } .wy-says { display: none; } .wy-read { min-height: 50px; } .wy-today { min-height: 46px; padding-block: 3px; } .wy-place { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
+  .wy-now { gap: 13px; } .wy-says { display: none; } .wy-read { min-height: 50px; } .wy-today { min-height: 46px; padding-block: 3px; } .wy-place { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
   .wy-menu > a { min-height: 46px; flex-direction: row; gap: 8px; }
   .wy-scene-tools { grid-auto-flow: column; }
 }
