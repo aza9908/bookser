@@ -580,6 +580,26 @@ test("a real pause starting just before the live window limit preserves the last
   }
 });
 
+test("the page's last word closes the phrase at the pause probe, any other word keeps the normal pause", () => {
+  const closesAt = ending => {
+    const audio = new ReadingAudio(RATE, () => false, true);
+    audio.pageEnding = () => ending;
+    feed(audio, 1);
+    let quiet = 0, last;
+    while (quiet < 1) {
+      feed(audio, .02, false); quiet += .02;
+      const look = audio.snapshot();
+      if (look) last = look;
+      if (look?.final) return { quiet: Math.round(quiet * 100) / 100, look };
+    }
+    return { quiet: 1, look: last };
+  };
+  const end = closesAt(true), middle = closesAt(false);
+  assert.equal(end.quiet, .24);
+  assert.ok(middle.quiet >= .4, "a pause between words is never cut short: " + middle.quiet);
+  assert.equal(end.look.samples.length, middle.look.samples.length, "the server hears exactly the same audio");
+});
+
 test("speech resuming before a full pause keeps the cut-word guard and starts with the first new frame", () => {
   for (const gap of [0, .02, .22]) {
     const audio = new ReadingAudio(RATE, () => false, true);

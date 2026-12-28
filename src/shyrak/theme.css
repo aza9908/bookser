@@ -88,6 +88,12 @@ html[data-shell="shyrak"][data-child] .reader-shell .reading-canvas .word-narrat
   color: var(--sh-cream); background: #6a431c; box-shadow: 0 0 0 .12em #6a431c;
 }
 
+/* The page's last word, already heard: it reads as done at once, while the server is still verifying it. */
+html[data-shell="shyrak"][data-child]:is(.dark, :not(.dark)) .reader-shell .reading-canvas .word-current[data-heard]:not(.word-error) {
+  color: var(--sh-cream); text-decoration: underline solid var(--read-line); text-decoration-thickness: .09em; text-underline-offset: .16em;
+}
+.has-focus-glide:has(.word-current[data-heard]:not(.word-error)) .focus-glide { opacity: 0; }
+
 /* Reader chrome in the warm dark palette. */
 html[data-shell="shyrak"][data-child] .reader-shell :is(.reader-toolbar, .reader-dock) {
   background: linear-gradient(#1c130dee, #140d09ee); border-color: #4a3020; color: var(--sh-cream);

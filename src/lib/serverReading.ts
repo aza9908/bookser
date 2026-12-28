@@ -17,6 +17,8 @@ interface ReadingEvents {
   hint?: (text: string, final: boolean, time: number) => void;
   resetHint?: () => void;
   retrying?: () => boolean;
+  /** The page's last word has been heard: the phrase may close at once. */
+  pageEnding?: () => boolean;
   transcript: (text: string, final: boolean, stablePartial?: boolean, attempt?: ReadingAttempt) => boolean | void;
   failed: (message: string, fallback?: boolean) => void;
   /** Words just heard, not yet verified: shown instantly, never credited (with their audio times). */
@@ -134,6 +136,7 @@ export class ServerReading {
     if (!context) { events.failed("Не удалось включить микрофон. Попробуй ещё раз."); return; }
     const run: Capture = { context, events, audio: new ReadingAudio(context.sampleRate, this.language !== "en" ? events.retrying : undefined, true, this.language),
       requests: new Set(), retryAt: 0, session: freshSession() };
+    run.audio.pageEnding = events.pageEnding;
     run.audio.onTentative = (words, settle, timing) => { if (this.capture === run) events.tentative?.(words, settle, timing); };
     if (events.frame) run.audio.tracker.onHop = (db, zcr, share, time) => {
       if (this.capture === run && !run.inputPaused) events.frame?.(db, Math.min(1, zcr * context.sampleRate / 16000), share, time);

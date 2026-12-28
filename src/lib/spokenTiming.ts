@@ -94,7 +94,7 @@ export function synthesisTimeoutMs(part: TimedPart, following = false) {
  * page it waits until he has finished, then AUTO_TURN_AFTER_LINE_MS more, so the praise is never
  * cut by the page turn (it used to be: the praise starts ~0.7 s after the page and lasts 2–3 s).
  */
-export const AUTO_TURN_MS = 2400;
+export const AUTO_TURN_MS = 1400;
 export const AUTO_TURN_AFTER_LINE_MS = 900;
 /** The longest the page waits for a promised praise that has not started (a slow save): then it turns. */
 export const AUTO_TURN_WAIT_LIMIT_MS = 9000;

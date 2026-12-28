@@ -5,7 +5,7 @@ import { transform } from "esbuild";
 const src = readFileSync("src/lib/coins.ts", "utf8").replace(/import type \{[^}]*\} from "[^"]*";/g, "");
 const { code } = await transform(src, { loader: "ts", format: "esm" });
 const m = await import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
-const { awardForPage, awardForCompletion, awardForVerifiedWords, goldenWordIndexes,
+const { awardForPage, awardForCompletion, awardForVerifiedWords, goldenWordIndexes, predictPageAward,
         streakMultiplier, DAILY_SOFT_CAP, STREAK_MULTIPLIER_CAP, readerWordValue, WORD_VALUE_BY_AGE, MIN_PAGES_BY_BAND } = m;
 
 let pass = 0, fail = 0;
@@ -29,6 +29,19 @@ console.log("\n── ГЛАВНОЕ: длинная книга платит С�
     total += r.coins; earned += r.coins;
   }
   eq("50 страниц длинной книги приносят заметную сумму", total > 300, true);
+}
+
+console.log("\n── прогноз на устройстве совпадает с начислением сервера ──");
+{
+  const day = "2026-12-28", v = Array.from({ length: 13 }, (_, i) => i);
+  const kid = { age: 7, coinsToday: 10, coinsTodayDay: day };
+  eq("новая страница в 7 лет: 13 слов = 26 монет", predictPageAward(kid, "b", 0, v, day).coins, 26);
+  eq("оплаченные слова не платятся снова", predictPageAward({ ...kid, paidReadingWords: { b: { 0: [0, 1, 2] } } }, "b", 0, v, day).coins, 20);
+  eq("страница, оплаченная в этот визит", predictPageAward(kid, "b", 0, v, day, { paid: v }).coins, 0);
+  eq("старая запись pagesAwarded", predictPageAward({ ...kid, pagesAwarded: { b: 2 } }, "b", 1, v, day).coins, 0);
+  eq("дневной порог тот же", predictPageAward({ ...kid, coinsToday: DAILY_SOFT_CAP }, "b", 0, v, day).coins,
+    awardForVerifiedWords(v, [], DAILY_SOFT_CAP, 2).coins);
+  eq("вчерашний счётчик не мешает", predictPageAward({ ...kid, coinsToday: DAILY_SOFT_CAP, coinsTodayDay: "2026-12-27" }, "b", 0, v, day).coins, 26);
 }
 
 console.log("\n── перечитывание не приносит ничего ──");
