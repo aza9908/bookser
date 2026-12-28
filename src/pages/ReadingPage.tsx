@@ -62,6 +62,7 @@ import { pickTrickyWords, plainWord } from "@/lib/trickyWords";
 import { updateStreakAndHardWords, awardPage, grantCard, saveSessionReview } from "@/lib/firestore";
 import { bandForBook, fitFor } from "@/lib/readingLevel";
 import { TalePicture } from "@/path/TalePicture";
+import { coinRain } from "@/path/coinRain";
 import { wornSkin } from "@/shyrak/state";
 import { AWARD_EXPLANATION, awardForCompletion, predictPageAward, readerWordValue } from "@/lib/coins";
 import { Finish, type Finale } from "@/path/Finish";
@@ -189,8 +190,9 @@ function ReadingSessionPage({ freeReading, school }: { freeReading: boolean; sch
   const [finished, setFinished] = useState(false);
   const [completionSave, setCompletionSave] = useState<"idle" | "saving" | "error">("idle");
   /**
-   * The campfire reader pays a tale out once, on its last word: the coins of every page are saved as
-   * they are read (awardPage, as before) but shown together with the tale's own bonus on the finish screen.
+   * The campfire reader pays at the end of every page (owner, 2026-12-28): on its last word the coins fly from the
+   * words to the wallet. The last page opens the finish screen on that same word, so its coins and the tale's own
+   * bonus land there, under the sum of the whole reading. A new level's coins are kept for the end (or for leaving).
    */
   const [finale, setFinale] = useState<Finale | null>(null);
   const [finaleSave, setFinaleSave] = useState<"busy" | "done" | "failed">("busy");
@@ -201,6 +203,7 @@ function ReadingSessionPage({ freeReading, school }: { freeReading: boolean; sch
   /** Page saves in the order the pages were read; the end of the tale waits for them. */
   const pageSaves = useRef<Promise<unknown>>(Promise.resolve());
   const taleSave = useRef<Promise<unknown>>(Promise.resolve());
+  /** Pages whose save was lost on the way: the child keeps the coins on screen, the next save pays them. */
   const unpaidPages = useRef(new Set<number>());
   const committingCompletion = useRef(false);
   const [chapters, setChapters] = useState<ChapterResult[]>([]);
@@ -213,6 +216,9 @@ function ReadingSessionPage({ freeReading, school }: { freeReading: boolean; sch
   /** Результат вопросов — влияет на бонус и показывается в итоге. */
   const [quizResult, setQuizResult] = useState<QuizScore | null>(null);
   const [coins, setCoins] = useState(0);
+  /** The wallet as the child sees it right now. */
+  const shownCoins = useRef(0);
+  shownCoins.current = coins;
   const [streakInfo, setStreakInfo] = useState<{ streak: number; grew: boolean } | null>(null);
   const [pageAward, setPageAward] = useState<{ page: number; coins: number; origins: CoinOrigin[]; event: number } | null>(null);
   const [pendingRewardPage, setPendingRewardPage] = useState<number | null>(null);
@@ -506,6 +512,14 @@ function ReadingSessionPage({ freeReading, school }: { freeReading: boolean; sch
     })().catch(() => toast({ title: READER_COPY[guideRef.current.language].extrasError }));
   }, [user, sessionId, book, profile, profileId, persist, toast, navigate]);
 
+  const payLatePages = useCallback(async () => {
+    if (!user || !sessionId || !book) return;
+    for (const page of [...unpaidPages.current]) {
+      await awardPage(user.uid, profileId, sessionId, book.id, page);
+      unpaidPages.current.delete(page);
+    }
+  }, [user, sessionId, book, profileId]);
+
   /** Written behind the finish screen and in order: the pages, the tale, then the streak, the card and the badges. */
   const saveTale = useCallback(() => {
     if (!user || !sessionId || !book || !profile) return;
@@ -515,18 +529,16 @@ function ReadingSessionPage({ freeReading, school }: { freeReading: boolean; sch
         try {
           await pageSaves.current;
           if (!await persist(latestSnapRef.current, true)) throw new Error("Checkpoint unavailable");
-          // A page whose save was lost on the way (no network for a moment) is paid now.
-          for (const page of unpaidPages.current) {
-            taleCoins.current += (await awardPage(user.uid, profileId, sessionId, book.id, page)).coins;
-            unpaidPages.current.delete(page);
-          }
+          await payLatePages();
           const award = await completeSession(user.uid, profileId, sessionId, book.language, savedMsRef.current, {
             bookId: book.id, wordsRead: savedWordsRef.current, band: bandForBook(book), childAge: profile.age,
           });
           // The tale is closed: looking at its pages again must not move its bookmark.
           readyToSave.current = false;
-          const sum = Math.max(0, taleCoins.current + taleLevel.current.coins + award.coins);
-          setFinale(current => current && { ...current, sum, level: taleLevel.current.level });
+          const after = Math.max(0, coinsRef.current + award.coins);
+          setFinale(current => current && { ...current, sum: Math.max(0, taleCoins.current + award.coins), after,
+            level: taleLevel.current.level, levelCoins: taleLevel.current.coins });
+          setCoins(after);
           break;
         } catch (error) {
           if (attempt >= 2) throw error;
@@ -557,7 +569,7 @@ function ReadingSessionPage({ freeReading, school }: { freeReading: boolean; sch
     })();
     taleSave.current = work.catch(() => {});
     work.catch(() => setFinaleSave(current => current === "done" ? current : "failed"));
-  }, [user, sessionId, book, profile, profileId, persist]);
+  }, [user, sessionId, book, profile, profileId, persist, payLatePages]);
   const cardToShow = useRef<(typeof CARDS)[number] | null>(null);
 
   /** The last word was read: the finish screen opens at once with the sum the server is about to confirm. */
@@ -571,18 +583,22 @@ function ReadingSessionPage({ freeReading, school }: { freeReading: boolean; sch
     committingCompletion.current = true;
     const band = bandForBook(book), today = localDay();
     const earnedToday = (profile.coinsTodayDay === today ? profile.coinsToday ?? 0 : 0) + taleCoins.current;
-    const bonus = awardForCompletion({ wordsRead: read, band, fit: fitFor(profile.age, band),
-      previousCompletions: profile.bookCompletions?.[book.id] ?? 0, earnedToday });
-    const sum = Math.max(0, taleCoins.current + taleLevel.current.coins + bonus.coins);
+    const previousCompletions = profile.bookCompletions?.[book.id] ?? 0;
+    const bonus = awardForCompletion({ wordsRead: read, band, fit: fitFor(profile.age, band), previousCompletions, earnedToday });
+    const sum = Math.max(0, taleCoins.current + bonus.coins), after = Math.max(0, coinsRef.current + bonus.coins);
     praisePending.current = null;
     setFinale({
-      sum, before: Math.max(0, coinsRef.current - taleCoins.current - taleLevel.current.coins),
+      sum, before: shownCoins.current, after,
+      // Begun another day or read before: the sum is what this reading brought, not the whole tale.
+      whole: !previousCompletions && !Object.keys(profileBeforeRef.current?.paidReadingWords?.[book.id] ?? {}).length,
       note: sum > 0 ? "none" : bonus.reason === "daily_cap" ? "cap" : "again",
       stars: { got: [...bookStars.current.values()].reduce((a, b) => a + b, 0), of: book.pages.length * 3 },
-      streak: 0, level: taleLevel.current.level, badges: [],
+      streak: 0, level: taleLevel.current.level, levelCoins: taleLevel.current.coins, badges: [],
     });
+    if (after > shownCoins.current) { successFeedback(); if (guideRef.current.effects) playEffect("coins"); }
+    // «Назад» from the finish screen shows the pages with the whole wallet.
+    setCoins(after);
     setLookingBack(false);
-    if (sum > 0) { successFeedback(); if (guideRef.current.effects) playEffect("coins"); }
     saveTale();
   }, [user, sessionId, book, profile, saveTale]);
   const leaveRef = useRef<() => void>(() => {});
@@ -770,6 +786,8 @@ function ReadingSessionPage({ freeReading, school }: { freeReading: boolean; sch
     const manually = advancingManually.current;
     advancingManually.current = false;
     const origins = celebrate && !shyrakShell ? coinOrigins(verified) : {};
+    // The tale's last word opens the finish screen, which pays this page together with the tale's bonus.
+    const lastPage = shyrakShell && page + 1 >= pagesLenRef.current;
     // The coins fly the moment the last word is recognised. The same calculation awardPage runs is
     // made here first; saving and the transaction follow in the background and correct the counter.
     const visit = visitAwards.current;
@@ -780,7 +798,18 @@ function ReadingSessionPage({ freeReading, school }: { freeReading: boolean; sch
     const firstRunBefore = firstRunRef.current;
     let firstRunNext = firstRunBefore;
     const showAward = (coins: number, credited: number[]) => {
-      if (shyrakShell) { taleCoins.current += coins; coinsRef.current += coins; return; }
+      if (shyrakShell) {
+        taleCoins.current += coins;
+        coinsRef.current += coins;
+        if (lastPage) return;
+        setCoins(total => total + coins);
+        if (!celebrate || pageIndexRef.current !== page) return;
+        successFeedback();
+        if (guide.effects) playEffect("coins");
+        coinRain(credited.flatMap(index => document.querySelector(`[data-word-index="${index}"]`) ?? []),
+          document.querySelector(".sh-reader-hud [data-coin-target]"), coins);
+        return;
+      }
       const missionJustDone = missionActive(firstRunBefore);
       const explainWallet = shouldShowWallet(firstRunBefore, coinsRef.current, missionJustDone);
       if (firstRunBefore && (missionJustDone || explainWallet)) {
@@ -803,7 +832,11 @@ function ReadingSessionPage({ freeReading, school }: { freeReading: boolean; sch
       const difference = saved - expected.coins;
       if (!difference) return;
       coinsRef.current += difference;
-      if (shyrakShell) { taleCoins.current += difference; return; }
+      if (shyrakShell) {
+        taleCoins.current += difference;
+        if (!lastPage) setCoins(total => total + difference);
+        return;
+      }
       setCoins(total => total + difference);
       setPageAward(current => current?.page === page ? { ...current, coins: saved, origins: [] } : current);
       setMissionDone(current => current?.page === page ? { page, coins: saved } : current);
@@ -815,6 +848,7 @@ function ReadingSessionPage({ freeReading, school }: { freeReading: boolean; sch
       awardsSaving.current++;
       try {
         if (!await persist(latestSnapRef.current, true)) throw new Error("Checkpoint unavailable");
+        await payLatePages();
         const result = await awardPage(user.uid, profileId, sessionId, bookId, page);
         if (expected.coins > 0) correct(result.coins);
         else if (result.coins > 0) showAward(result.coins, result.credited);
@@ -824,8 +858,8 @@ function ReadingSessionPage({ freeReading, school }: { freeReading: boolean; sch
           try { writeFirstRun(localStorage, profileId, firstRunNext); } catch { /* Shown again next time at worst. */ }
         }
       } catch (error) {
-        if (expected.coins > 0) correct(0);
         if (shyrakShell) unpaidPages.current.add(page);
+        else if (expected.coins > 0) correct(0);
         throw error;
       } finally {
         awardsSaving.current--;
@@ -842,10 +876,10 @@ function ReadingSessionPage({ freeReading, school }: { freeReading: boolean; sch
       const saving = pageSaves.current.catch(() => {}).then(note);
       pageSaves.current = saving.catch(() => {});
       saving.catch(() => { if (!committingCompletion.current) toast({ title: READER_COPY[guideRef.current.language].rewardSaveError }); });
-      // The tale's last word: the coins are paid out right now, before any praise or page turn.
-      if (page + 1 >= pagesLenRef.current) { settle(); finishBookRef.current(); return; }
+      // The tale's last word: the finish screen right now, before any praise or page turn.
+      if (lastPage) { settle(); finishBookRef.current(); return; }
     } else void note().catch(() => toast({ title: READER_COPY[guideRef.current.language].rewardSaveError }));
-    const earned = shyrakShell ? 0 : expected.coins;
+    const earned = expected.coins;
     const praise = () => {
       const sayWallet = walletToSay.current;
       walletToSay.current = false;
@@ -870,7 +904,7 @@ function ReadingSessionPage({ freeReading, school }: { freeReading: boolean; sch
     };
     praise();
     if (manually) nextPage();
-  }, [spokenCount, user, profile, profileId, bookId, sessionId, persist, guide.spoken, guide.effects, nextPage, playGuide, toast]);
+  }, [spokenCount, user, profile, profileId, bookId, sessionId, persist, payLatePages, guide.spoken, guide.effects, nextPage, playGuide, toast]);
 
   const speechServiceEnabled = SPEECH_SERVICE_ENABLED && !!user && !!profile;
   const canRecordClips = speechServiceEnabled && phraseRecordingAvailable();
@@ -1258,7 +1292,7 @@ function ReadingSessionPage({ freeReading, school }: { freeReading: boolean; sch
       // «Назад» always leads out: a slow or missing network must not keep a child on the page.
       const place = pageIndexRef.current + 1, read = Object.values(confirmedPages.current).some(list => list.length);
       const saved = !readyToSave.current || await Promise.race([
-        pageSaves.current.then(() => persist(latestSnapRef.current, true)),
+        pageSaves.current.then(() => persist(latestSnapRef.current, true)).then(async saved => { if (saved) await payLatePages().catch(() => {}); return saved; }),
         new Promise<boolean>(resolve => window.setTimeout(() => resolve(false), 3000)),
       ]);
       readyToSave.current = false;

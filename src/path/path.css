@@ -227,7 +227,7 @@ html:not(.dark) .wy:not([data-night]) :is(button, a, input, select, summary):foc
 .wy-face { flex: none; display: block; border-radius: 50%; overflow: hidden; }
 .wy-pair { display: flex; flex-wrap: wrap; gap: 13px 10px; width: 100%; }
 .wy-pair > * { flex: 1 1 10rem; } .wy-foot .wy-pair > .wy-quiet { flex-basis: 8.5rem; }
-.wy-sum { display: flex; align-items: center; justify-content: center; gap: 12px; font: 800 clamp(44px, 13vw, 68px)/1 var(--w-font); font-variant-numeric: tabular-nums; }
+.wy-sum { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; font: 800 clamp(44px, 13vw, 68px)/1 var(--w-font); font-variant-numeric: tabular-nums; } .wy-sum > small { flex-basis: 100%; font: 700 17px/1.2 var(--w-font); color: var(--w-soft); text-align: center; }
 .wy-coins { display: inline-flex; align-items: center; gap: 7px; min-height: 48px; padding: 4px 15px 4px 9px; border: 2px solid var(--w-gold); border-radius: 999px; background: var(--w-field); font: 800 18px/1 var(--w-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .wy-opening { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center; font-weight: 800; }
