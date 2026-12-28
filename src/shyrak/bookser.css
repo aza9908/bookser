@@ -1,0 +1,46 @@
+/* Bookser (Bookser.tsx): the still for the first paint, the rig's canvas over it once it draws.
+   The box carries a margin of 12 % of his height on every side the picture for his glow, hop and sparks (RIG_PAD). */
+.bookser { --voice-level: 0; position: relative; display: inline-block; width: 100%; aspect-ratio: 796 / 952; line-height: 0; vertical-align: bottom; }
+.bookser .bookser-still { position: absolute; left: 11.57%; top: 9.68%; width: 76.86%; height: auto; display: block;
+  filter: drop-shadow(0 0 6px #ffb35a88); }
+/* Grade the live frame and still together so the first blink keeps its colour. */
+/* Growth widens the light spill more than it lifts the highlights, so that
+   the eyes stay legible against the creamy centre even at full strength. */
+.bookser:not(.bookser-skin) {
+  --ember: #ff9639;
+  filter: saturate(1.85) contrast(1.025) brightness(calc(1.035 + var(--reading-light, 0) * .035));
+  transition: filter 1.2s ease-out;
+}
+.bookser[data-expression="cold"] { --ember: #4cb9ff; }
+.bookser[data-expression="angry"] { --ember: #ff4424; }
+.bookser[data-expression="proud"] { --ember: #ffd04c; }
+.bookser[data-expression="surprised"] { --ember: #ff92bf; }
+.bookser[data-expression]::before {
+  content: ""; position: absolute; inset: 0 -10% -6%; border-radius: 50%; pointer-events: none;
+  color: var(--ember);
+  background: radial-gradient(ellipse 50% 49% at 50% 56%, currentColor 24%, transparent 93%);
+  opacity: calc(.14 + .66 * var(--reading-light, 0));
+  transition: color .65s ease, opacity 1.2s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bookser:not(.bookser-skin), .bookser[data-expression]::before { transition: none; }
+  .bookser[data-expression="cold"]:not(.bookser-skin) { filter: hue-rotate(176deg) saturate(2.2); }
+  .bookser[data-expression="angry"]:not(.bookser-skin) { filter: hue-rotate(-30deg) saturate(2.7); }
+  .bookser[data-expression="proud"]:not(.bookser-skin) { filter: hue-rotate(12deg) saturate(2.4); }
+  .bookser[data-expression="surprised"]:not(.bookser-skin) { filter: hue-rotate(-50deg) saturate(1.45); }
+}
+.bookser .bookser-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.bookser[data-live] .bookser-still { opacity: 0; }
+/* The still on light pages gets the same warm-brown edge the rig draws (cream on cream fades). */
+html:not(.dark) .bookser:not(.shyraq-real *) .bookser-still { filter: drop-shadow(0 1px 2px #8a451466) drop-shadow(0 0 6px #ffb35a88); }
+
+/* Inside the shared avatar box (ShyraqAvatar, a square): he stands centred, his base near the bottom. */
+.shyraq-real .shyraq-rig { position: relative; }
+.shyraq-real .bookser { position: absolute; top: 2%; left: 50%; height: 98%; width: auto; transform: translateX(-50%); }
+.bookser-skin { aspect-ratio: 1; }
+.bookser-skin img { width: 100%; height: 100%; object-fit: contain; }
+/* On light pages he stands on a dark-brown plate with a copper ring (the Market card he comes from). */
+html:not(.dark) .shyraq-real .shyraq-rig { background: radial-gradient(circle at 50% 45%, #3a2618, #1a100a 72%); border-radius: 50%;
+  box-shadow: 0 0 0 3px #a8703f, 0 4px 10px #3a241455; }
+/* The rig carries all of his motion: no CSS bounce on top of it (the reader's «blaze» at a hot streak). */
+.shyraq-real.shyraq-avatar, .reader-guide .shyraq-real.shyraq-avatar { animation: none; }

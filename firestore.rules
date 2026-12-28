@@ -5,9 +5,24 @@ service cloud.firestore {
     // ── Parent account + everything under it (profiles, sessions, achievements)
     // AUTH-04: strict isolation — a parent can only touch their own subtree.
     match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      // The parent code and the recovery answer are stored only as SHA-256 hashes
+      // (same check as server/store.mjs checkParentAccess).
+      function hashOrNull(value) {
+        return value == null || (value is string && value.matches('^[0-9a-f]{64}$'));
+      }
+      function parentAccessOk(data) {
+        let recovery = data.get('parentRecovery', null);
+        return hashOrNull(data.get('parentPinHash', null))
+          && (recovery == null || (recovery is map
+            && recovery.get('question', '') in ['birth-city', 'mother-maiden', 'first-job']
+            && recovery.get('answerHash', null) != null
+            && hashOrNull(recovery.get('answerHash', null))));
+      }
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && parentAccessOk(request.resource.data);
 
-      match /{document=**} {
+      match /{collection}/{document=**} {
         allow read, write: if request.auth != null && request.auth.uid == uid;
       }
     }
@@ -31,8 +46,14 @@ service cloud.firestore {
         && request.resource.data.pages.size() > 0
         && request.resource.data.pages.size() <= 120;
 
-      // Books are immutable after creation (delete + re-create to edit).
-      allow update: if false;
+      // Books are immutable after creation (delete + re-create to edit), except a rename of
+      // the family's own book: the title alone.
+      allow update: if request.auth != null
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 120;
 
       allow delete: if request.auth != null
         && resource.data.ownerId == request.auth.uid;

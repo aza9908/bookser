@@ -194,3 +194,26 @@ test("aiUsage: clients cannot read or write quota counters", async () => {
   await assertFails(getDoc(doc(db, "aiUsage/alice")));
   await assertFails(setDoc(doc(db, "aiUsage/alice"), { day: "2026-01-01", count: 0 }));
 });
+
+test("parents: validate credentials on the account while keeping child documents private", async () => {
+  const alice = as("alice");
+  const account = doc(alice, "users/alice");
+  await assertFails(setDoc(account, { parentPinHash: "1234" }));
+  await assertSucceeds(setDoc(account, { parentPinHash: "a".repeat(64) }));
+  await assertFails(updateDoc(account, { parentRecovery: { question: "birth-city", answerHash: "plain" } }));
+  await assertSucceeds(updateDoc(account, { parentRecovery: { question: "birth-city", answerHash: "b".repeat(64) } }));
+  await assertFails(updateDoc(doc(as("bob"), "users/alice"), { parentPinHash: null }));
+  await assertSucceeds(updateDoc(doc(alice, "users/alice/profiles/kidA"), { coins: 11 }));
+  await assertFails(getDoc(doc(as("bob"), "users/alice/profiles/kidA")));
+});
+
+test("books: a family can rename its own book but cannot change its contents or transfer ownership", async () => {
+  const book = doc(as("alice"), "books/custom");
+  await assertSucceeds(setDoc(book, { ownerId: "alice", isCustom: true, title: "Story", language: "en", pages: ["One"] }));
+  await assertSucceeds(updateDoc(book, { title: "New title" }));
+  await assertFails(updateDoc(book, { title: "" }));
+  await assertFails(updateDoc(book, { title: "x".repeat(121) }));
+  await assertFails(updateDoc(book, { pages: ["Two"] }));
+  await assertFails(updateDoc(book, { ownerId: "bob" }));
+  await assertFails(updateDoc(doc(as("bob"), "books/custom"), { title: "Other" }));
+});

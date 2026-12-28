@@ -1,46 +1,33 @@
 import { useEffect, useState } from "react";
 import {
-  browserPopupRedirectResolver,
   getRedirectResult,
   onAuthStateChanged,
   signInAnonymously,
-  signInWithPopup,
   signInWithRedirect,
   signOut,
   type User,
 } from "firebase/auth";
 import { auth, googleProvider } from "@/lib/firebase";
+import { LEGACY_HOST, LOCAL_DATA } from "@/lib/localData";
+import { directWebSignIn } from "@/lib/webIdentity";
+import { firebaseProvider, firebaseSignIn, sameSiteAuth, type AccountProvider } from "@/lib/parentSignIn";
+import { useLocalAuth } from "./useLocalAuth";
+import { AUTH_ERRORS, authProblem, type AuthProblem } from "@/lib/accessCopy";
+import { useGuidePreferences } from "./useGuidePreferences";
 
-/** Maps Firebase auth error codes to actionable Russian messages. */
-function describeAuthError(code: string, host: string): string | null {
-  switch (code) {
-    case "auth/popup-closed-by-user":
-    case "auth/cancelled-popup-request":
-      return null; // user cancelled — not an error worth showing
-    case "auth/unauthorized-domain":
-      return `Домен ${host} не разрешён для входа. Firebase Console → Authentication → Settings → Authorized domains → добавьте ${host}.`;
-    case "auth/operation-not-allowed":
-      return "Провайдер входа выключен. Firebase Console → Authentication → Sign-in method → включите Google и Anonymous.";
-    case "auth/network-request-failed":
-      return "Нет связи с сервером. Проверьте интернет и попробуйте снова.";
-    case "auth/internal-error":
-      return "Firebase вернул внутреннюю ошибку. Обычно это значит, что Google-провайдер не настроен до конца (нужен support email в Firebase → Authentication → Google).";
-    default:
-      return `Не удалось войти (${code || "неизвестная ошибка"}). Попробуйте гостевой вход.`;
-  }
-}
-
-export function useAuth() {
+function useFirebaseAuth() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { language } = useGuidePreferences();
+  const [problem, setError] = useState<AuthProblem | null>(null);
+  const error = problem ? AUTH_ERRORS[problem][language] : null;
 
   useEffect(() => {
     // CRITICAL: without this, the signInWithRedirect flow silently does nothing
     // when the user comes back to the page. This was a real bug.
-    getRedirectResult(auth).catch((e: { code?: string }) => {
-      const msg = describeAuthError(e?.code ?? "", window.location.hostname);
+    if (!directWebSignIn) getRedirectResult(auth).catch((e: { code?: string }) => {
+      const msg = authProblem(e?.code ?? "");
       if (msg) setError(msg);
     });
 
@@ -50,29 +37,27 @@ export function useAuth() {
     });
   }, []);
 
-  const login = async () => {
+  const login = async (provider: AccountProvider = "google") => {
     setError(null);
+    if (provider === "telegram") { setError("telegramWeb"); return; }
+    const authProvider = provider === "apple" ? firebaseProvider("apple") : googleProvider;
     setBusy(true);
     try {
-      // Popup first — best UX on desktop.
-      await signInWithPopup(auth, googleProvider, browserPopupRedirectResolver);
+      await firebaseSignIn(auth, provider, authProvider);
     } catch (e) {
       const code = (e as { code?: string })?.code ?? "";
-      // Popup blocked / unsupported (in-app browsers, some mobile) → redirect.
-      if (
-        code === "auth/popup-blocked" ||
-        code === "auth/cancelled-popup-request" ||
-        code === "auth/operation-not-supported-in-this-environment"
-      ) {
+      // On a separate Firebase origin the callback cannot reliably restore
+      // the parent’s session. Never leave this page on cancellation.
+      if (!directWebSignIn && sameSiteAuth() && (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment")) {
         try {
-          await signInWithRedirect(auth, googleProvider);
+          await signInWithRedirect(auth, authProvider);
           return; // page navigates away
         } catch (e2) {
-          const msg = describeAuthError((e2 as { code?: string })?.code ?? "", window.location.hostname);
+          const msg = authProblem((e2 as { code?: string })?.code ?? "");
           if (msg) setError(msg);
         }
       } else {
-        const msg = describeAuthError(code, window.location.hostname);
+        const msg = authProblem(code);
         if (msg) setError(msg);
       }
     } finally {
@@ -88,11 +73,7 @@ export function useAuth() {
       await signInAnonymously(auth);
     } catch (e) {
       const code = (e as { code?: string })?.code ?? "";
-      setError(
-        code === "auth/operation-not-allowed"
-          ? "Гостевой вход выключен. Firebase Console → Authentication → Sign-in method → включите Anonymous."
-          : describeAuthError(code, window.location.hostname) ?? "Не удалось войти как гость.",
-      );
+      setError(authProblem(code, true));
     } finally {
       setBusy(false);
     }
@@ -100,5 +81,7 @@ export function useAuth() {
 
   const logout = () => signOut(auth);
 
-  return { user, loading, busy, error, login, loginAsGuest, logout };
+  return { user, loading, busy, signingIn: busy, error, login, loginAsGuest, logout };
 }
+
+export const useAuth = LOCAL_DATA && !LEGACY_HOST ? useLocalAuth : useFirebaseAuth;

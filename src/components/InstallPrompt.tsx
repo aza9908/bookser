@@ -1,3 +1,5 @@
+import { useGuidePreferences } from "@/hooks/useGuidePreferences";
+import { PROFILE_COPY } from "@/lib/profileCopy";
 /**
  * InstallPrompt — предложение поставить приложение на домашний экран.
  *
@@ -13,7 +15,9 @@
  */
 
 import { useEffect, useState } from "react";
-import { Download, Share, X } from "lucide-react";
+import { useLocation } from "wouter";
+import { CloseButton } from "./RoomControls";
+import { Download, Share } from "lucide-react";
 
 interface InstallEvent extends Event {
   prompt: () => Promise<void>;
@@ -38,6 +42,8 @@ const isIOS = () =>
 const DISMISS_KEY = "bookser:install-dismissed";
 
 export function InstallPrompt() {
+  const c = PROFILE_COPY[useGuidePreferences().language];
+  const [location] = useLocation();
   const [event, setEvent] = useState<InstallEvent | null>(null);
   const [showIosHint, setShowIosHint] = useState(false);
   const [hidden, setHidden] = useState(true);
@@ -77,37 +83,32 @@ export function InstallPrompt() {
     setHidden(true);
   };
 
-  if (hidden) return null;
+  if (hidden || location !== "/profiles") return null;
 
   return (
-    <div className="fixed bottom-4 left-4 right-4 z-[85] mx-auto max-w-md">
+    <div className="install-offer">
       <div className="sheet !py-3 !px-4 flex items-center gap-3 !shadow-lift">
         <img src="/icon-192.png" alt="" className="w-11 h-11 rounded-xl shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="font-display font-bold text-sm text-ink dark:text-white">
-            Добавить Bookser на экран
+            {c.install}
           </p>
           {showIosHint ? (
             <p className="text-[11px] text-ink-faint leading-snug mt-0.5">
-              Нажмите <Share className="w-3 h-3 inline -mt-0.5" strokeWidth={2.4} /> внизу,
-              затем «На экран Домой»
+              {c.tap} <Share className="w-3 h-3 inline -mt-0.5" strokeWidth={2.4} /> {c.home}
             </p>
           ) : (
             <p className="text-[11px] text-ink-faint mt-0.5">
-              Откроется во весь экран, как обычное приложение
+              {c.app}
             </p>
           )}
         </div>
         {!showIosHint && (
           <button className="btn-primary !py-2 !px-3 text-xs shrink-0" onClick={() => void install()}>
             <Download className="w-4 h-4 inline -mt-0.5 mr-1" strokeWidth={2.4} />
-            Добавить
-          </button>
+            {c.installButton}          </button>
         )}
-        <button className="w-8 h-8 grid place-items-center text-ink-faint shrink-0"
-          onClick={dismiss} aria-label="Закрыть">
-          <X className="w-4 h-4" strokeWidth={2.4} />
-        </button>
+        <CloseButton onClick={dismiss} />
       </div>
     </div>
   );

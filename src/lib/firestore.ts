@@ -1,3 +1,5 @@
+import { withReadingEdition } from "./readingEdition";
+import { LOCAL_DATA, localRequest } from "./localData";
 /**
  * firestore.ts — data layer. Replaces the old Express API entirely.
  *
@@ -31,14 +33,23 @@ import {
   setDoc,
   updateDoc,
   where,
-} from "firebase/firestore";
-import { auth, db } from "./firebase";
-import { awardForCompletion, awardForPage, type AwardResult, type PageAwardResult } from "./coins";
+} from "./bookserStore";
+import { db } from "./bookserStore";
+import { auth } from "./firebase";
+import { awardForCompletion, awardForVerifiedWords, readerWordValue, type AwardResult } from "./coins";
+import { mergeVerifiedWords, validVerifiedPages } from "../../server/verified-words.mjs";
+import { levelAward, levelFor, xpFor, type LevelAward } from "../shyrak/progress";
+import { isProfane, maskProfanity } from "../../server/profanity.mjs";
+import { taleProblem } from "../../server/taleSafety.mjs";
+import { scienceShelf } from "./scienceShelf";
+import { withEditionPictures } from "./pageOriginals";
+import { foldCopies } from "./libraryDedupe";
 import {
   queueKey, decideJoin, teamForNextPlayer,
   type JoinCandidate, type MatchStatus,
 } from "./tournament";
-import { bandForText, fitFor, type AgeBand } from "./readingLevel";
+import { BAND_RANGE, bandForText, fitFor, readerAge, type AgeBand } from "./readingLevel";
+import { isRecoveryQuestion, type ParentRecovery } from "./parentGate";
 import {
   EMPTY_BY_LANGUAGE,
   type Achievement,
@@ -55,16 +66,35 @@ import {
 
 const profilesCol = (uid: string) => collection(db, "users", uid, "profiles");
 
+/** Keepalive writes and simultaneous readers can pass a threshold without
+ * a live UI. The family snapshot is only a hint. Re-read the actual balance
+ * and paid level in a transaction so two devices cannot both claim it. */
+async function recoverLevelAward(uid: string, pid: string) {
+  const profile = doc(profilesCol(uid), pid);
+  return runTransaction(db, async tx => {
+    const p = (await tx.get(profile)).data() as ChildProfile | undefined;
+    if (!p) return null;
+    const bonus = levelAward(p, p.totalWords);
+    if (!bonus) return { ...p, id: pid };
+    tx.update(profile, { levelRewardedThrough: bonus.level, coins: increment(bonus.coins) });
+    return { ...p, id: pid, levelRewardedThrough: bonus.level, coins: (p.coins ?? 0) + bonus.coins };
+  });
+}
+
 export function watchProfiles(
   uid: string,
   cb: (profiles: ChildProfile[]) => void,
 ): () => void {
   return onSnapshot(profilesCol(uid), (snap) => {
-    cb(
-      snap.docs
-        .map((d) => ({ id: d.id, ...(d.data() as Omit<ChildProfile, "id">) }))
-        .sort((a, b) => a.createdAt - b.createdAt),
-    );
+    const profiles = snap.docs
+      .map((d) => withReaderAge({ ...(d.data() as Omit<ChildProfile, "id">), id: d.id }))
+      .sort((a, b) => a.createdAt - b.createdAt);
+    cb(profiles);
+    for (const p of profiles) {
+      if (levelAward(p, p.totalWords)) void recoverLevelAward(uid, p.id).catch(() => {
+        // The next snapshot or a subsequent reading transaction can retry.
+      });
+    }
   });
 }
 
@@ -85,6 +115,7 @@ export async function createProfile(
     totalMs: 0,
     booksCompleted: 0,
     coins: 0,
+    levelRewardedThrough: 1,
     unlockedAvatars: [],
     bookCompletions: {},
     coinsToday: 0,
@@ -98,9 +129,23 @@ export async function getProfile(
   profileId: string,
 ): Promise<ChildProfile | null> {
   const snap = await getDoc(doc(db, "users", uid, "profiles", profileId));
-  return snap.exists()
-    ? ({ id: snap.id, ...(snap.data() as Omit<ChildProfile, "id">) })
-    : null;
+  if (!snap.exists()) return null;
+  const p = { ...snap.data(), id: snap.id } as ChildProfile;
+  if (!levelAward(p, p.totalWords)) return withReaderAge(p);
+  // Opening a book or returning to the campfire while the background
+  // recovery runs must also display the settled wallet.
+  const current = await recoverLevelAward(uid, profileId).catch(() => p);
+  return current && withReaderAge(current);
+}
+
+/**
+ * Age bands of 2026-12-11 (6–7, 8–9, 10–11, 12–14): a profile saved at 4–5 reads as a 6-year-old,
+ * one saved above 14 as a 14-year-old. Only the age the app works with changes; the stored
+ * document, its coins, streak, pages paid and books are left exactly as they are.
+ */
+function withReaderAge(profile: ChildProfile): ChildProfile {
+  const age = readerAge(profile.age);
+  return age === profile.age ? profile : { ...profile, age };
 }
 
 // ───────────────────────── Books ─────────────────────────
@@ -111,18 +156,29 @@ export async function getBooks(uid: string, language: Language): Promise<Book[]>
     getDocs(query(col, where("ownerId", "==", null), where("language", "==", language))),
     getDocs(query(col, where("ownerId", "==", uid), where("language", "==", language))),
   ]);
-  const toBook = (d: (typeof systemSnap.docs)[number]): Book => ({
+  const toBook = (d: (typeof systemSnap.docs)[number]): Book => withReadingEdition({
     id: d.id,
     ...(d.data() as Omit<Book, "id">),
   });
-  return [...systemSnap.docs.map(toBook), ...ownSnap.docs.map(toBook)].sort(
-    (a, b) => a.title.localeCompare(b.title),
-  );
+  const available = [...systemSnap.docs.map(toBook), ...ownSnap.docs.map(toBook)];
+  const ids = new Set(available.map(book => book.id));
+  const { libraryShelf } = await import("./licensedLibrary");
+  const builtIn = [...scienceShelf, ...libraryShelf].filter(book => book.language === language && !ids.has(book.id));
+  // One copy per tale: shared seeds, installed starters and the built-in shelf can hold the same one.
+  return foldCopies([...available, ...builtIn]).sort((a, b) => a.title.localeCompare(b.title));
 }
 
 export async function getBook(bookId: string): Promise<Book | null> {
+  const science = scienceShelf.find(book => book.id === bookId);
+  if (science) return science;
+  if (bookId.startsWith("bookser-library-")) {
+    const { libraryShelf } = await import("./licensedLibrary");
+    const book = libraryShelf.find(entry => entry.id === bookId);
+    if (book) return book;
+  }
   const snap = await getDoc(doc(db, "books", bookId));
-  return snap.exists() ? ({ id: snap.id, ...(snap.data() as Omit<Book, "id">) }) : null;
+  if (!snap.exists()) return null;
+  return withEditionPictures(withReadingEdition({ id: snap.id, ...(snap.data() as Omit<Book, "id">) }));
 }
 
 // ───────────────── Custom books (upload feature) ─────────────────
@@ -207,6 +263,50 @@ export async function createCustomBook(
   return { id: ref.id, pageCount: pages.length };
 }
 
+/**
+ * Saves a parent's own tale prepared in the «Своя сказка» sheet: pages already split for the
+ * chosen band, an optional drawn cover (a WebP data URL) and the family as the only owner.
+ * Unsafe text is refused here as well as on the server (taleSafety.mjs).
+ */
+export async function saveOwnTale(
+  uid: string,
+  data: { title: string; language: Language; pages: string[]; band: AgeBand; coverEmoji: string; coverUrl: string | null },
+): Promise<{ id: string; pageCount: number }> {
+  const pages = data.pages.map(page => page.trim()).filter(Boolean);
+  const totalWords = countWords(pages.join(" "));
+  if (totalWords < MIN_TOTAL_WORDS || totalWords > MAX_TOTAL_WORDS) {
+    throw new Error(`Текст должен быть от ${MIN_TOTAL_WORDS} до ${MAX_TOTAL_WORDS} слов`);
+  }
+  const title = data.title.trim().slice(0, 120);
+  if (taleProblem(title + "\n" + pages.join("\n"))) throw new Error("unsafe-content");
+  const range = [BAND_RANGE[data.band].min, BAND_RANGE[data.band].max];
+  const ref = await addDoc(collection(db, "books"), {
+    title,
+    language: data.language,
+    pages,
+    totalWords,
+    estimatedMinutes: Math.max(1, Math.round(totalWords / 60)),
+    difficulty: "custom",
+    band: data.band,
+    ageMin: range[0],
+    ageMax: range[1],
+    coverEmoji: data.coverEmoji || "📖",
+    coverUrl: data.coverUrl,
+    ownerId: uid,
+    isCustom: true,
+    createdAt: Date.now(),
+  } satisfies Omit<Book, "id">);
+  return { id: ref.id, pageCount: pages.length };
+}
+
+/** Renames the family's own book: the only change a saved book takes (store.mjs, firestore.rules). */
+export async function renameCustomBook(bookId: string, title: string): Promise<void> {
+  const clean = title.replace(/\s+/gu, " ").trim().slice(0, 120);
+  if (!clean) throw new Error("empty-title");
+  if (taleProblem(clean)) throw new Error("unsafe-content");
+  await updateDoc(doc(db, "books", bookId), { title: clean });
+}
+
 export async function deleteCustomBook(bookId: string): Promise<void> {
   await deleteDoc(doc(db, "books", bookId));
 }
@@ -262,7 +362,9 @@ export async function updateStreakAndHardWords(
 
       // Копим трудные слова с частотой (для отчёта показываем топ).
       const hard = { ...(data.hardWords ?? {}) };
-      for (const w of struggledWords) hard[w] = (hard[w] ?? 0) + 1;
+      for (const w of struggledWords) if (!isProfane(w)) hard[w] = (hard[w] ?? 0) + 1;
+      // Swear words never stay in the list, including ones banked before the filter existed.
+      for (const w of Object.keys(hard)) if (isProfane(w)) delete hard[w];
       // Не даём словарю разрастаться безгранично — оставляем 40 самых частых.
       const trimmed = Object.fromEntries(
         Object.entries(hard).sort((a, b) => b[1] - a[1]).slice(0, 40),
@@ -297,25 +399,42 @@ export async function findOpenSession(
   return sessions.sort((a, b) => b.updatedAt - a.updatedAt)[0];
 }
 
-export async function startSession(
-  uid: string,
-  pid: string,
-  book: Book,
-): Promise<string> {
-  const ref = await addDoc(sessionsCol(uid, pid), {
-    bookId: book.id,
-    bookTitle: book.title,
-    language: book.language,
-    startedAt: Date.now(),
-    updatedAt: Date.now(),
-    currentPage: 0,
-    currentWordIndex: 0,
-    wordsRead: 0,
-    durationMs: 0,
-    wpm: 0,
-    completed: false,
-  } satisfies Omit<ReadingSession, "id">);
-  return ref.id;
+/** Concurrent opens, including a returning guest on the other origin, share one bookmark. */
+export async function openReadingSession(uid: string, pid: string, book: Book): Promise<ReadingSession> {
+  const existing = await findOpenSession(uid,pid,book.id);
+  const sessions = sessionsCol(uid,pid);
+  const pointer = doc(profilesCol(uid),pid,"openBooks",book.id);
+  const freshRef = doc(sessions);
+  const profile = doc(profilesCol(uid), pid);
+  return runTransaction(db, async tx => {
+    const [link, reader] = await Promise.all([tx.get(pointer), tx.get(profile)]);
+    const linked = link.get("sessionId");
+    const p = reader.data() as ChildProfile | undefined;
+    if (!p) throw new Error("Reading profile unavailable.");
+    // Establish a baseline before any checkpoint, including a tab closing
+    // halfway through the first reading since this feature was added.
+    const startLedger = () => {
+      if (p.levelRewardedThrough === undefined) tx.update(profile, { levelRewardedThrough: levelFor(xpFor(p)).level });
+    };
+    for (const id of new Set([linked, existing?.id])) {
+      if (typeof id !== "string" || !id) continue;
+      const snap = await tx.get(doc(sessions,id));
+      if (snap.exists() && snap.get("bookId") === book.id && !snap.get("completed")) {
+        startLedger();
+        if (id !== linked) tx.set(pointer,{sessionId:id});
+        return { ...snap.data(), id } as ReadingSession;
+      }
+    }
+    const now=Date.now();
+    const data: Omit<ReadingSession,"id"> = {
+      bookId:book.id, bookTitle:book.title, language:book.language, pageCount:book.pages.length,
+      startedAt:now, updatedAt:now, currentPage:0, currentWordIndex:0, wordsRead:0, durationMs:0,
+      skippedWords:0, positionPct:0, wpm:0, completed:false,
+    };
+    startLedger();
+    tx.set(freshRef,data); tx.set(pointer,{sessionId:freshRef.id});
+    return {...data,id:freshRef.id};
+  });
 }
 
 /** READ-10: fire-and-forget autosave. Also feeds words/time aggregates
@@ -324,37 +443,59 @@ export async function saveSessionProgress(
   uid: string,
   pid: string,
   sessionId: string,
-  data: {
-    currentPage: number;
-    currentWordIndex: number;
-    wordsRead: number;
-    durationMs: number;
-    wpm: number;
-  },
-  deltas: { words: number; ms: number; coins?: number },
-): Promise<void> {
-  const ops: Promise<unknown>[] = [
-    updateDoc(doc(sessionsCol(uid, pid), sessionId), {
-      ...data,
-      updatedAt: Date.now(),
-    }),
-  ];
-  if (deltas.words > 0 || deltas.ms > 0) {
-    // Монеты здесь НЕ начисляются: вся награда выдаётся один раз при
-    // завершении книги (см. completeSession). Иначе перечитывание страниц
-    // обходило бы ограничения на повторы и дневной потолок.
-    ops.push(
-      updateDoc(doc(db, "users", uid, "profiles", pid), {
-        totalWords: increment(deltas.words),
-        totalMs: increment(deltas.ms),
-      }),
-    );
+  data: Pick<ReadingSession, "currentPage" | "currentWordIndex" | "wordsRead" | "durationMs" | "wpm" | "oralConfirmed" | "oralTotal" | "skippedWords" | "struggledWords" | "positionPct" | "pageCount" | "nextWord" | "readingRevision" | "verifiedPages">,
+  capturedAt = Date.now(),
+  hint?: { before: number; added: number; paid?: number; background?: boolean },
+): Promise<LevelAward | null> {
+  // A cursor offset or a stale count is never worth XP. The merge on both
+  // paths preserves the server's legacy total and unions confirmed indices.
+  if (data.verifiedPages !== undefined && !validVerifiedPages(data.verifiedPages)) throw new Error("Invalid reading checkpoint.");
+  const confirmedWords = Object.values(data.verifiedPages ?? {}).reduce((count, indices) => count + new Set(indices).size, 0);
+  data = { ...data, wordsRead: confirmedWords };
+  // Keep ordinary VPS checkpoints and background saves at one request.
+  // Crossing the next XP threshold uses the same optimistic transaction
+  // as the Firestore client. The hint can never authorize a payment.
+  const crossing = !hint || levelAward({ totalWords: hint.before, levelRewardedThrough: hint.paid }, hint.before + hint.added);
+  if (LOCAL_DATA && (!crossing || hint?.background || (typeof document !== "undefined" && document.hidden))) {
+    await localRequest("checkpoint", {
+      uid, profileId: pid, sessionId, data, capturedAt, offset: new Date(capturedAt).getTimezoneOffset(),
+    }, undefined, true);
+    return null;
   }
-  await Promise.all(ops);
+  const session = doc(sessionsCol(uid, pid), sessionId);
+  const profile = doc(profilesCol(uid), pid);
+  return runTransaction(db, async tx => {
+    const [previous, reader] = await Promise.all([tx.get(session), tx.get(profile)]);
+    if (!previous.exists() || previous.get("completed") || (previous.get("checkpointAt") ?? 0) > capturedAt) return null;
+    if (!reader.exists()) throw new Error("Reading profile unavailable.");
+    const p = reader.data() as ChildProfile;
+    const credit = mergeVerifiedWords(previous.data() as ReadingSession, data);
+    const words = credit.wordsRead - (previous.get("wordsRead") || 0);
+    const ms = Math.max(0, data.durationMs - (previous.get("durationMs") || 0));
+    const day = localDay(new Date(capturedAt));
+    const skipped = Math.max(0, (data.skippedWords || 0) - (previous.get("skippedWords") || 0));
+    const confirmed = Math.max(0, (data.oralConfirmed ?? 0) - (previous.get("oralConfirmed") || 0));
+    const total = Math.max(0, (data.oralTotal ?? 0) - (previous.get("oralTotal") || 0));
+    tx.update(session, { ...data,
+      ...(confirmed || total ? { ["days."+day+".oralConfirmed"]: increment(confirmed), ["days."+day+".oralTotal"]: increment(total) } : {}),
+      ...(data.oralTotal === undefined ? {} : { oralConfirmed: increment(confirmed), oralTotal: increment(total) }),
+      ...(previous.get("days") || previous.get("legacyDay") ? {} : {legacyDay:localDay(new Date(previous.get("updatedAt") || capturedAt))}),
+      ...((words || ms || skipped) ? { ["days."+day+".words"]:increment(words), ["days."+day+".ms"]:increment(ms), ["days."+day+".skipped"]:increment(skipped) } : {}),
+      ...credit,
+      durationMs: (previous.get("durationMs") || 0) + ms,
+      skippedWords: (previous.get("skippedWords") || 0) + skipped,
+      checkpointAt: capturedAt, updatedAt: capturedAt });
+    const bonus = levelAward(p, (p.totalWords ?? 0) + words);
+    if (words || ms || bonus) tx.update(profile, {
+      totalWords: increment(words), totalMs: increment(ms),
+      ...(bonus ? { levelRewardedThrough: bonus.level, coins: increment(bonus.coins) } : {}),
+    });
+    return bonus;
+  });
 }
 
 /**
- * Завершение книги: единственное место, где начисляются монеты.
+ * Завершение книги. Награды за подтверждённые слова и уровни считаются отдельно.
  *
  * Раньше монеты капали ещё и по ходу чтения (за каждое слово). Из-за этого
  * ребёнок мог перечитывать одни и те же страницы и бесконечно копить, минуя
@@ -376,52 +517,58 @@ export async function completeSession(
     wordsRead: number;
     band: AgeBand;
     childAge: number;
+    quiz?: ReadingSession["quiz"];
+    /** The last graded retelling of the book: the score and the points the child left out. */
+    retell?: { score: number; missed: string[] };
   },
-): Promise<{ coins: number; baseCoins: number; reason: AwardResult["reason"] }> {
+): Promise<{ coins: number; baseCoins: number; reason: AwardResult["reason"]; quiet?: boolean }> {
   const profRef = doc(db, "users", uid, "profiles", pid);
   const sessRef = doc(sessionsCol(uid, pid), sessionId);
   const today = localDay();
 
-  try {
-    return await runTransaction(db, async (tx) => {
-      const snap = await tx.get(profRef);
-      if (!snap.exists()) return { coins: 0, baseCoins: 0, reason: "none" as const };
-      const p = snap.data() as ChildProfile;
+  return runTransaction(db, async (tx) => {
+    const [snap, existing] = await Promise.all([tx.get(profRef), tx.get(sessRef)]);
+    if (!existing.exists() || !snap.exists()) throw new Error("Reading session unavailable.");
+    if (existing.get("completed")) return { coins: 0, baseCoins: 0, reason: "none" as const };
+    // Answering after browsing a story is useful, but is not a read-aloud
+    // completion. Keep the quiz without touching the wallet, streak or cards.
+    if (!(existing.get("wordsRead") > 0) || award.wordsRead <= 0) {
+      tx.update(sessRef, { currentPage: 0, currentWordIndex: 0, positionPct: 0, nextWord: "",
+        ...(award.quiz ? { quiz: award.quiz, quizDay: today } : {}), updatedAt: Date.now() });
+      return { coins: 0, baseCoins: 0, reason: "none" as const, quiet: true };
+    }
+    const p = snap.data() as ChildProfile;
 
-      const completions = p.bookCompletions ?? {};
-      const previousCompletions = completions[award.bookId] ?? 0;
-      // Счётчик за сегодня сбрасывается, если наступил новый день.
-      const earnedToday = p.coinsTodayDay === today ? (p.coinsToday ?? 0) : 0;
+    const completions = p.bookCompletions ?? {};
+    const previousCompletions = completions[award.bookId] ?? 0;
+    // Счётчик за сегодня сбрасывается, если наступил новый день.
+    const earnedToday = p.coinsTodayDay === today ? (p.coinsToday ?? 0) : 0;
 
-      const fit = fitFor(award.childAge, award.band);
-      const result = awardForCompletion({
-        wordsRead: award.wordsRead,
-        band: award.band,
-        fit,
-        previousCompletions,
-        earnedToday,
-      });
-
-      tx.update(sessRef, { completed: true, updatedAt: Date.now() });
-      tx.update(profRef, {
-        booksCompleted: increment(1),
-        coins: increment(result.coins),
-        coinsToday: earnedToday + result.coins,
-        coinsTodayDay: today,
-        [`bookCompletions.${award.bookId}`]: previousCompletions + 1,
-        lastBookFit: fit,
-        [`byLanguage.${language}.books`]: increment(1),
-        [`byLanguage.${language}.ms`]: increment(finalMs),
-      });
-
-      return result;
+    const fit = fitFor(award.childAge, award.band);
+    const result = awardForCompletion({
+      wordsRead: award.wordsRead,
+      band: award.band,
+      fit,
+      previousCompletions,
+      earnedToday,
     });
-  } catch {
-    // Награду не начислили — сессию всё равно отмечаем дочитанной,
-    // чтобы прогресс ребёнка не потерялся из-за сетевого сбоя.
-    await updateDoc(sessRef, { completed: true, updatedAt: Date.now() }).catch(() => {});
-    return { coins: 0, baseCoins: 0, reason: "none" };
-  }
+
+    tx.update(sessRef, { completed: true, positionPct: 100, ...(award.quiz ? { quiz: award.quiz, quizDay: today } : {}),
+      ...(award.retell ? { retell: { score: award.retell.score, missed: award.retell.missed.map(point => maskProfanity(point).slice(0, 120)).slice(0, 3) } } : {}),
+      updatedAt: Date.now() });
+    tx.update(profRef, {
+      booksCompleted: increment(1),
+      coins: increment(result.coins),
+      coinsToday: earnedToday + result.coins,
+      coinsTodayDay: today,
+      [`bookCompletions.${award.bookId}`]: previousCompletions + 1,
+      lastBookFit: fit,
+      [`byLanguage.${language}.books`]: increment(1),
+      [`byLanguage.${language}.ms`]: increment(finalMs),
+    });
+
+    return result;
+  });
 }
 
 export async function getSessions(
@@ -432,6 +579,31 @@ export async function getSessions(
   return snap.docs
     .map((d) => ({ id: d.id, ...(d.data() as Omit<ReadingSession, "id">) }))
     .sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+export function watchReadingSessions(uid: string, pid: string, onChange: (items: ReadingSession[]) => void, onError: () => void) {
+  return onSnapshot(sessionsCol(uid, pid), snapshot => {
+    const rows = snapshot.docs.map(d => ({ ...d.data(), id: d.id } as ReadingSession));
+    onChange(rows.sort((a, b) => b.updatedAt - a.updatedAt));
+  }, onError);
+}
+
+export function savePronunciationAttempt(uid: string, profileId: string, sessionId: string, word: string,
+  status: keyof Omit<NonNullable<ReadingSession["pronunciation"]>, "practiceWords">) {
+  const ref = doc(sessionsCol(uid, profileId), sessionId);
+  const day = localDay();
+  return runTransaction(db, async tx => {
+    const session = await tx.get(ref);
+    if (!session.exists() || session.get("completed")) throw new Error("Reading session unavailable.");
+    const metrics: NonNullable<ReadingSession["pronunciation"]> = {
+      matched: 0, practice: 0, unclear: 0, ...session.get("pronunciation"),
+    };
+    metrics[status]++;
+    if (status === "practice") metrics.practiceWords = [...new Set([...(metrics.practiceWords ?? []), word])].slice(-20);
+    const legacyDay = !session.get("days") && !session.get("legacyDay")
+      ? { legacyDay: localDay(new Date(session.get("updatedAt") ?? Date.now())) } : {};
+    tx.update(ref, { pronunciation: metrics, [`days.${day}.${status}`]: increment(1), ...legacyDay });
+  });
 }
 
 // ───────────────────────── Achievements ─────────────────────────
@@ -636,99 +808,69 @@ export async function declineRewardRequest(uid: string, requestId: string): Prom
   });
 }
 
-/**
- * Начисляет монеты за ВПЕРВЫЕ дочитанную страницу.
- *
- * Ключевое отличие от прежней модели: ребёнок получает монеты по ходу чтения,
- * а не только в конце книги. Раньше книга на 10 000 слов не приносила ничего
- * почти три месяца — дети закономерно бросали.
- *
- * Защита от накрутки сохранена за счёт `pagesAwarded`: платим только за
- * страницы дальше уже оплаченной. Перечитывание не приносит ничего.
- * Всё в транзакции, иначе два быстрых перелистывания начислят дважды.
- */
+/** Pay only words present in the saved reading checkpoint, once per page and book. */
 export async function awardPage(
-  uid: string,
-  pid: string,
-  args: {
-    bookId: string;
-    pageIndex: number;
-    wordsOnPage: number;
-    goldenWordsRead: number;
-    band: AgeBand;
-    childAge: number;
-  },
-): Promise<PageAwardResult> {
+  uid: string, pid: string, sessionId: string, bookId: string, pageIndex: number,
+): Promise<{ coins: number; credited: number[] }> {
   const profRef = doc(db, "users", uid, "profiles", pid);
+  const sessionRef = doc(sessionsCol(uid, pid), sessionId);
   const today = localDay();
-
-  try {
-    return await runTransaction(db, async (tx) => {
-      const snap = await tx.get(profRef);
-      const empty = { words: 0, milestone: 0, golden: 0, streakBonus: 0 };
-      if (!snap.exists()) {
-        return { coins: 0, breakdown: empty, reason: "already_read" as const };
-      }
-      const p = snap.data() as ChildProfile;
-
-      const awarded = p.pagesAwarded ?? {};
-      // Страницы нумеруются с 0; -1 означает «ещё ничего не оплачено».
-      const highest = awarded[args.bookId] ?? -1;
-      const alreadyAwarded = args.pageIndex <= highest;
-
-      const earnedToday = p.coinsTodayDay === today ? (p.coinsToday ?? 0) : 0;
-      const fit = fitFor(args.childAge, args.band);
-
-      const result = awardForPage({
-        wordsOnPage: args.wordsOnPage,
-        goldenWordsRead: args.goldenWordsRead,
-        alreadyAwarded,
-        fit,
-        streakDays: p.streak ?? 0,
-        earnedToday,
+  return runTransaction(db, async tx => {
+    const [profileSnapshot, sessionSnapshot] = await Promise.all([tx.get(profRef), tx.get(sessionRef)]);
+    const profile = profileSnapshot.data() as ChildProfile | undefined;
+    const session = sessionSnapshot.data() as ReadingSession | undefined;
+    if (!profile || session?.bookId !== bookId || pageIndex <= (profile.pagesAwarded?.[bookId] ?? -1)) {
+      return { coins: 0, credited: [] };
+    }
+    const entries = profile.paidReadingWords ?? {};
+    const bookEntries = entries[bookId] ?? {};
+    const verified = session.verifiedPages?.[pageIndex] ?? [];
+    const paid = bookEntries[pageIndex] ?? [];
+    const earnedToday = profile.coinsTodayDay === today ? (profile.coinsToday ?? 0) : 0;
+    // A word is worth more to a younger reader (coins.ts readerWordValue): the same minute of reading pays alike.
+    const result = awardForVerifiedWords(verified, paid, earnedToday, readerWordValue(profile.age));
+    if (result.paid.length > paid.length) {
+      tx.update(profRef, {
+        paidReadingWords: { ...entries, [bookId]: { ...bookEntries, [pageIndex]: result.paid } },
+        ...(result.coins > 0 ? { coins: increment(result.coins), coinsToday: earnedToday + result.coins, coinsTodayDay: today } : {}),
       });
-
-      if (result.coins > 0) {
-        tx.update(profRef, {
-          coins: increment(result.coins),
-          coinsToday: earnedToday + result.coins,
-          coinsTodayDay: today,
-          [`pagesAwarded.${args.bookId}`]: Math.max(highest, args.pageIndex),
-        });
-        // Обновляем публичный рейтинг вне транзакции: он не критичен,
-        // и его сбой не должен отменять честно заработанные монеты.
-        void publishToLeaderboard(pid, {
-          name: p.name,
-          avatar: p.avatar,
-          coins: (p.coins ?? 0) + result.coins,
-        }).catch(() => {});
-      } else if (!alreadyAwarded) {
-        // Награда обнулилась порогом, но территорию всё равно отмечаем
-        // пройденной — иначе за неё заплатят завтра повторно.
-        tx.update(profRef, {
-          [`pagesAwarded.${args.bookId}`]: Math.max(highest, args.pageIndex),
-        });
-      }
-
-      return result;
-    });
-  } catch {
-    return { coins: 0, breakdown: { words: 0, milestone: 0, golden: 0, streakBonus: 0 },
-             reason: "already_read" };
-  }
+    }
+    return { coins: result.coins, credited: result.credited };
+  });
 }
 
 /**
- * Родительский код доступа к дашборду. Хранится ХЕШЕМ, а не цифрами:
- * ребёнок не должен подсмотреть его, открыв консоль или экспорт данных.
+ * Родительский код и контрольный вопрос одним чтением: оба живут в документе
+ * семьи и хранятся ХЕШАМИ, а не открытым текстом. Ребёнок не должен подсмотреть
+ * их, открыв консоль или экспорт данных.
  */
-export async function getParentPinHash(uid: string): Promise<string | null> {
-  const snap = await getDoc(doc(db, "users", uid));
-  return (snap.exists() ? (snap.data() as { parentPinHash?: string }).parentPinHash : null) ?? null;
+export interface ParentAccess {
+  pinHash: string | null;
+  recovery: ParentRecovery | null;
 }
 
-export async function setParentPinHash(uid: string, hash: string): Promise<void> {
-  await setDoc(doc(db, "users", uid), { parentPinHash: hash }, { merge: true });
+export async function getParentAccess(uid: string): Promise<ParentAccess> {
+  const snap = await getDoc(doc(db, "users", uid));
+  const data = snap.exists() ? (snap.data() as { parentPinHash?: string | null; parentRecovery?: Partial<ParentRecovery> | null }) : {};
+  const recovery = data.parentRecovery;
+  return {
+    pinHash: data.parentPinHash ?? null,
+    recovery: recovery && isRecoveryQuestion(recovery.question) && typeof recovery.answerHash === "string"
+      ? { question: recovery.question, answerHash: recovery.answerHash } : null,
+  };
+}
+
+/** Контрольный вопрос для сброса кода. Ответ хранится хешем, как и сам код. */
+export async function setParentRecovery(uid: string, recovery: ParentRecovery | null): Promise<void> {
+  await setDoc(doc(db, "users", uid), { parentRecovery: recovery }, { merge: true });
+}
+
+/**
+ * Новый код и (если задан) контрольный вопрос одной записью: родитель не
+ * должен оказаться с кодом, но без пути «забыли код», из-за обрыва сети.
+ */
+export async function saveParentAccess(uid: string, pinHash: string, recovery?: ParentRecovery): Promise<void> {
+  await setDoc(doc(db, "users", uid), recovery ? { parentPinHash: pinHash, parentRecovery: recovery } : { parentPinHash: pinHash }, { merge: true });
 }
 
 /** Работа по математике, отправленная ребёнком на проверку родителю. */
@@ -746,11 +888,6 @@ export async function submitMathSolution(
     status: "pending",
     submittedAt: Date.now(),
   });
-}
-
-/** Сброс родительского кода (после подтверждения владения аккаунтом). */
-export async function clearParentPinHash(uid: string): Promise<void> {
-  await setDoc(doc(db, "users", uid), { parentPinHash: null }, { merge: true });
 }
 
 export interface LeaderboardRow {
@@ -784,9 +921,9 @@ export async function publishToLeaderboard(
   row: { name: string; avatar: string; coins: number },
 ): Promise<void> {
   await setDoc(doc(db, "leaderboard", profileId), {
-    ...row,
+    name: row.name, avatar: row.avatar, coins: row.coins,
     updatedAt: Date.now(),
-  }, { merge: true });
+  });
 }
 
 /**
@@ -882,8 +1019,8 @@ export async function findOrCreateMatch(args: {
   const now = Date.now();
   // uid участника нужен правилам Firestore: писать в матч могут только те,
   // чей uid есть в списке uids.
-  const myUid = auth.currentUser?.uid;
-  if (!myUid) throw new Error("findOrCreateMatch: not signed in");
+  const myUid = LOCAL_DATA ? undefined : auth.currentUser?.uid;
+  if (!LOCAL_DATA && !myUid) throw new Error("findOrCreateMatch: not signed in");
 
   return runTransaction(db, async (tx) => {
     const qSnap = await tx.get(queueRef);
@@ -912,7 +1049,8 @@ export async function findOrCreateMatch(args: {
       const players = [...(candidate.players as object[]), { ...args.player, team, grade: args.grade }];
       const full = players.length >= total;
 
-      const update: Record<string, unknown> = { players, uids: [...openUids, myUid] };
+      const update: Record<string, unknown> = { players };
+      if (myUid) update.uids = [...openUids, myUid];
       if (full) {
         update.status = "playing";
         update.roundDeadline = now + 20_000;
@@ -932,7 +1070,7 @@ export async function findOrCreateMatch(args: {
       kind: args.kind, mode: args.mode, grade: args.grade,
       status: total === 1 ? "playing" : "waiting",
       players: [{ ...args.player, team: "A", grade: args.grade }],
-      uids: [myUid],
+      ...(myUid ? { uids: [myUid] } : {}),
       // Раунды пока по своему классу; при заполнении пересчитаются по младшему.
       rounds: args.buildRounds(args.grade),
       currentRound: 0,
@@ -955,7 +1093,7 @@ export async function leaveWaitingMatch(matchId: string, profileId: string): Pro
       const d = snap.data() as { status: string; players: { profileId: string }[]; uids?: string[] };
       if (d.status !== "waiting") return; // матч уже начался — выходить поздно
       const players = (d.players ?? []).filter((p) => p.profileId !== profileId);
-      const myUid = auth.currentUser?.uid;
+      const myUid = LOCAL_DATA ? undefined : auth.currentUser?.uid;
       // Убираем одно своё вхождение: у двоих детей одного родителя uid общий.
       const uids = [...(d.uids ?? [])];
       const mine = myUid ? uids.indexOf(myUid) : -1;
@@ -965,7 +1103,7 @@ export async function leaveWaitingMatch(matchId: string, profileId: string): Pro
         // не должна, иначе следующий игрок будет ждать в пустой комнате.
         tx.delete(ref);
       } else {
-        tx.update(ref, { players, uids });
+        tx.update(ref, myUid ? { players, uids } : { players });
       }
     });
   } catch {

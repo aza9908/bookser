@@ -1,0 +1,5 @@
+/* English: system permission prompts. */
+"NSMicrophoneUsageDescription" = "The microphone lets you read aloud, retell a story and talk to Bookser. Bookser’s server processes your speech.";
+"NSSpeechRecognitionUsageDescription" = "Speech recognition is needed to follow which word your child is reading right now.";
+"NSCameraUsageDescription" = "Take a photo of a book page to recognize its text on this device and read it in Bookser.";
+"NSPhotoLibraryUsageDescription" = "Photo access lets you pick photos of your book's pages or a picture for a reward.";

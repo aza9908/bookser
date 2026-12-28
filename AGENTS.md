@@ -1,6 +1,6 @@
 # Bookser (repo: readaloud)
 
-Children's read-aloud app (ages 6-10, RU/KK/EN). Words light up as the child
+Children's read-aloud app (ages 6-14, RU/KK/EN). Words light up as the child
 reads aloud (Web Speech API). React 18 + Vite + TypeScript, Firebase Auth,
 Firestore, Hosting, optional Cloud Functions for AI. Live project: `readai-4f87b`.
 
@@ -13,10 +13,10 @@ grammatical gender).
 ## Layout
 
 - `src/hooks/useSpeechReader.ts`: reading engine, performance-critical
-- `src/lib/firestore.ts`: all data access (there is no backend server)
+- `src/lib/firestore.ts`: data access via bookserStore (Firebase or the Bookser server)
 - `src/lib/ai.ts`: AI callables with offline fallbacks
 - `functions/`: Cloud Functions (AI, STT proxy, math check). `aiQuota.js` is the daily AI limit
-- `firestore.rules`: the only security boundary. Tests in `test/rules/`
+- `firestore.rules`: Firebase access control. Tests in `test/rules/`
 - `test/*.test.mjs`: plain Node tests; `audit.mjs`: architecture audit
 
 ## Commands
@@ -43,8 +43,8 @@ npm run check          # typecheck + unit tests + rules tests: run before every 
 
 ## Do not
 
-- Push to `main` casually: `.github/workflows/deploy.yml` deploys hosting,
-  Firestore rules and functions to production on every push to `main`.
+- Assume a push to `main` deploys production. It runs Checks. Hosting release
+  is manual, and the VPS, preview and iOS workflows have separate branch triggers.
 - Run `npm run seed`, `npm run deploy` or the `seed.yml` workflow: they write to
   the live project.
 - Commit secrets. `.env.production` is committed on purpose (public web config).

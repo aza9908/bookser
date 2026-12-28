@@ -1,4 +1,5 @@
-node_modules/
+node_modules
+/whatsapp/.local/
 dist/
 .env
 .env.local
@@ -6,3 +7,31 @@ dist/
 .firebase/
 serviceAccountKey.json
 seed/books.exported.json
+
+/.cache/bookser-device-speech/
+/public/assets/speech/
+
+website/dist/
+build-artifacts/
+/dist-dqa/
+/test-results/
+/dist-127/
+/build/ios-release/
+ios/App/App/GoogleService-Info.plist
+
+# The repository is public. Store Apple signing material outside the checkout.
+*.p8
+*.p12
+*.pfx
+*.mobileprovision
+*.provisionprofile
+*.keychain-db
+*.ipa
+*.xcarchive/
+*.xcarchive.zip
+
+# Verified from source parts at build time
+/public/shyrak/intro-story-720.mp4
+/public/shyrak/intro-story-1080.mp4
+/public/shyrak/intro-story-2160-hevc.mp4
+/server/reading-public.json
