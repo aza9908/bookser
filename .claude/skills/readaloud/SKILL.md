@@ -8,7 +8,7 @@ description: Work on the Bookser children's read-aloud app (React + Vite + Fireb
 Bookser helps children 6–14 love reading: they read aloud and coins, heroes and rewards make it a game worth the time (owner's positioning, 2026-12-11). Words highlight in real
 time as the child speaks (Web Speech API). Russian, Kazakh, English.
 
-Live: `https://readai-4f87b.web.app` · Repo: `aza9908/readaloud` · Project: `readai-4f87b`
+Live: `https://readai-4f87b.web.app` · Repo: `aza9908/bookser` · Project: `readai-4f87b`
 
 ## Architecture — read this before changing anything
 
@@ -621,6 +621,31 @@ always browser cache; hard-refresh).
   (RU/KK/EN, 360 to 1440 px) and `scripts/ui-spacing-screens.mjs` screenshots every screen and reader
   state at five sizes with the full report (small targets, clipped labels, stacked buttons too).
   Both use `test/fixtures/localApp.mjs` after the local-data build; `CHROME=/usr/bin/google-chrome` locally.
+
+## The clear path (2026-12-28, `src/path/`)
+
+The default shell's screens from the front page to the parents' page are one set: `Front` (landing), `SignIn`,
+`Setup` (child, code), `Hello` (companion, first phrase), `Finish` (coins), `Tour` (menu walk), `Home`, `Books`,
+`Rewards`, `Who`, `Save` (a guest keeps the coins), `Parents`. All words are in `copy.ts` (ru/kk/en), all styles under
+`.wy-*` (`path.css`, `places.css`, `parents.css`, `front.css`, `reader.css`). The classic shell keeps the old pages.
+- One «Назад» (`Back`) in one place on every screen; a menu of three (Дом, Книги, Награды), below on touch, on top with a mouse.
+- Coins are paid page by page on the server as before but shown ONCE, on `Finish`, right after the last word
+  (`endTale` in `ReadingPage`). Nothing interrupts a tale; retelling and questions come after the coins, by choice.
+- The parent sees the code while making it up, so it is typed once; forgotten means signing in again. Only a family
+  without an account has a recovery question.
+- `auth/logout` drops every family of the browser: never offer a guest to sign out. A guest's reader is copied to the
+  parent's account by `guestReader.ts` through the ordinary store.
+- No school, no classes, no "download" banners: one install row in the parents' page (`install.ts`).
+- `test/clearPath.browser.mjs` walks the whole way (parent, return, guest, whose coins): run it after any change here,
+  `SHOTS=/dir SIZES=390x844,820x1180,1440x900`.
+- iPhone app: `npm test` is not the whole check. The build runs its own list first (`scripts/ios-archive.sh`:
+  free reading, the front door, StoreKit, classes), so run that list before a push to `ios-testflight`. The free
+  shelf (three tales) and the full app are two different trees in `App.tsx` (`FreeRoutes` and the `Switch`): walk both,
+  and the way between them (a parent subscribes, the same child keeps the coins).
+- Schools and classes are closed by one switch, `SCHOOL_OPEN` in `src/lib/classEntry.ts`; `test/readingStart.test.mjs`
+  runs the front door both ways.
+- The repository is `aza9908/bookser` since 2026-12-28 (was `readaloud`). `scripts/ci/bookser-sign.sh` still trusts only
+  the old name: signing and TestFlight stop there until the owner changes it.
 
 ## Verifying work
 

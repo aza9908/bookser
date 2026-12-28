@@ -109,10 +109,9 @@ function Fireflies() {
 }
 
 /**
- * The scene: the recorded forest with the live Shyraq (poster at once, the video after the first
- * paint, never under reduced motion), or the drawn forest with the canvas Shyraq when the media is
- * missing. `mascot` is the canvas Shyraq for the drawn scene; the tap target over him is the same
- * button in both cases, placed over the recorded Shyraq when the recording shows.
+ * The scene: the recorded forest and campfire (poster at once, the video after the first paint, never
+ * under reduced motion), or the drawn forest when the media is missing. `mascot` is the live Bookser over
+ * the fire in both: his eyes, mouth and laugh are never a recording. The whole of him is the tap target.
  */
 type ForestProps = {
   readingLight?: number; mascot?: ReactNode; finery?: ReactNode; label?: string; onMascot?: () => void; media?: SceneMedia | null;
@@ -173,7 +172,7 @@ function ForestStage({ mascot, finery, label, onMascot, media, readingLight = 0 
       }} />}
     {onMascot && <button type="button" className="sh-mascot" data-recorded={recorded || undefined} aria-label={label} onClick={onMascot}>
       <span className="sh-reading-glow" aria-hidden="true" style={{ opacity: readingLight }} />
-      {!recorded && mascot}
+      {mascot}
       {finery}
     </button>}
   </div>;

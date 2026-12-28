@@ -1,7 +1,7 @@
 /**
- * Bookser's 2.5D rig: the owner's front-facing «Классика» picture (Market, screenshot 05, Real-ESRGAN x4plus)
- * brought to life from its own pixels. Layers cut by scripts/shyrak-media/rig_cut.py: the body with the
- * pupils and mouth painted out, the two pupils, the mouth and the real spark beside his head.
+ * Bookser's 2.5D rig: the owner's front-facing «Классика» picture (Market, screenshot 05) brought to life.
+ * Layers from scripts/shyrak-media/rig-hd/: the same drawing at 1920 px with a clean outline and deep
+ * fire colours, in the five flames of the Market (the body, the two pupils, the mouth, the real spark).
  *
  * He STANDS (owner, 2026-12-18): his position and size are fixed to the pixel in every mood; no hop,
  * breathing scale, squash or lean (test/bookserStill.browser.mjs checks the body box over 10 s). Per frame
@@ -15,12 +15,14 @@
  * Frame rate is capped (30 fps, 20 for small sizes); the caller stops it off-screen and while the mic listens.
  */
 import geo from "./bookserRig.json";
+import { isNativeApp } from "@/lib/platform";
 import type { FlameFrame } from "@/lib/flameResponse";
 import type { ShyraqMood } from "@/lib/shyraqMotion";
 import { createExpression, expressionEyes, type BookserFrame, type ExpressionInput } from "./bookserExpression";
 import { createGaze, pupilOffset, type GazeMood } from "./bookserGaze";
 import type { VoiceShape } from "@/lib/guideArticulation";
 import { mouthPose, stepPose, QUIET_MOUTH, REST_MOUTH, type MouthPose } from "./bookserMouth";
+import type { SkinId } from "./drawShyrak";
 
 /** Without a viseme (a level only): a plain open vowel scaled by loudness. */
 const LOUDNESS: VoiceShape = { round: 0.1, wide: 0.5, opening: 0.85, seal: 0 };
@@ -31,7 +33,11 @@ export interface RigHandle {
   setExpression(input: ExpressionInput): void;
   setMood(m: RigMood): void;
   setLevel(v: number, shape?: VoiceShape, tone?: ShyraqMood): void;
-  celebrate(): void; start(): void; stop(): void; destroy(): void;
+  /** A joyful flare with sparks; he stays where he stands. */
+  celebrate(): void;
+  /** A touch: he laughs with his eyes and the flame flares under the finger. */
+  poke(): void;
+  start(): void; stop(): void; destroy(): void;
   /** Draw one frame at a given time (ms) with a fixed step: deterministic tests and captures. Resolves once the layers are in. */
   renderAt(now: number, dt?: number): Promise<void>;
 }
@@ -39,40 +45,57 @@ export interface RigHandle {
 /** Per-mood targets; every frame blends them by weights that ease toward the current mood (~300 ms). */
 const MOODS: RigMood[] = ["idle", "speaking", "happy", "thinking", "sleepy"];
 const LOOK: Record<RigMood, { mouth: number; sway: number; speed: number }> = {
-  idle: { mouth: 1, sway: 0.027, speed: 0.67 },
+  idle: { mouth: 1, sway: 0.032, speed: 0.72 },
   speaking: { mouth: 0.8, sway: 0.006, speed: 0.8 },
-  happy: { mouth: 1.1, sway: 0.032, speed: 0.85 },
+  happy: { mouth: 1.1, sway: 0.037, speed: 0.95 },
   thinking: { mouth: 0.6, sway: 0.006, speed: 0.8 },
   sleepy: { mouth: 0.4, sway: 0.005, speed: 0.6 },
 };
 
 const BASE = "/shyrak/bookser/rig/";
-/** Two renditions of the same layers: full (geometry's own pixels) and small (3/8 of it) for avatars up to ~150 px. */
+/** Two renditions of the same layers: full (1920 px) and small (480 px) for avatars up to ~150 px. */
 export type RigSize = "full" | "small";
 const DIR: Record<RigSize, string> = { full: BASE, small: BASE + "s/" };
+/** The web keeps files for a day; a new edition of the pictures needs a new address. Capacitor reads literal names. */
+const EDITION = isNativeApp ? "" : "?v=hd1";
+const skinDir = (skin: SkinId) => skin === "classic" ? "" : skin + "/";
 type Layers = { body: HTMLImageElement; pupilL: HTMLImageElement; pupilR: HTMLImageElement; mouth: HTMLImageElement; spark: HTMLImageElement };
-const layers: Partial<Record<RigSize, Promise<Layers>>> = {};
-const load = (dir: string, name: string) => new Promise<HTMLImageElement>((resolve, reject) => {
-  const img = new Image(); img.decoding = "async"; img.onload = () => resolve(img); img.onerror = reject; img.src = dir + name + ".webp";
+const layers: Record<string, Promise<Layers> | undefined> = {};
+const load = (url: string) => new Promise<HTMLImageElement>((resolve, reject) => {
+  const img = new Image(); img.decoding = "async"; img.onload = () => resolve(img); img.onerror = reject; img.src = url + ".webp" + EDITION;
 });
-export function loadRig(size: RigSize = "full") {
-  const pending = layers[size] ??= Promise.all(["body", "pupil-l", "pupil-r", "mouth", "spark"].map(n => load(DIR[size], n)))
+export function loadRig(size: RigSize = "full", skin: SkinId = "classic") {
+  const key = size + skin, own = DIR[size] + skinDir(skin);
+  const pending = layers[key] ??= Promise.all([load(own + "body"), load(own + "pupil-l"), load(own + "pupil-r"), load(DIR[size] + "mouth"), load(DIR[size] + "spark")])
     .then(([body, pupilL, pupilR, mouth, spark]) => ({ body, pupilL, pupilR, mouth, spark }));
-  pending.catch(() => { delete layers[size]; });
+  pending.catch(() => { delete layers[key]; });
   return pending;
 }
-export const RIG_STILL = BASE + "still.webp";
-export const RIG_STILL_SET = `${BASE}s/still.webp ${Math.round(geo.width * 0.375)}w, ${BASE}still.webp ${geo.width}w`;
+export const rigStill = (skin: SkinId = "classic") => BASE + skinDir(skin) + "still.webp" + EDITION;
+export const rigStillSet = (skin: SkinId = "classic") =>
+  `${BASE}s/${skinDir(skin)}still.webp${EDITION} ${Math.round(geo.width * 0.375)}w, ${rigStill(skin)} ${Math.round(geo.width * LAYER)}w`;
 export const RIG_W = geo.width, RIG_H = geo.height;
-/** Margin around the rig in the canvas (glow, hop, sway), as a fraction of the rig height. */
+/** The full layers carry this many pixels per unit of the geometry. */
+export const LAYER = 1.5;
+/** Margin around the rig in the canvas (glow, sway, sparks), as a fraction of the rig height. */
 export const RIG_PAD = 0.12;
 
-/** Render at Retina density without enlarging the original 1280-pixel body.
+type Rgb = [number, number, number];
+/** What the renderer paints itself, in each flame's own colours: the lids, the lash line, his glow and the edge on light pages. */
+const PAINT: Record<SkinId, { lid: [Rgb, Rgb]; lash: Rgb; glow: string; rim: string }> = {
+  classic: { lid: [[244, 126, 36], [255, 194, 102]], lash: [148, 52, 10], glow: "#ff9a33", rim: "#8a4514" },
+  moon: { lid: [[84, 118, 228], [174, 199, 255]], lash: [26, 48, 140], glow: "#7fa6ff", rim: "#2c3f86" },
+  emerald: { lid: [[44, 186, 112], [148, 239, 189]], lash: [6, 88, 48], glow: "#4fe0a0", rim: "#0b5a38" },
+  amethyst: { lid: [[158, 84, 233], [225, 178, 252]], lash: [74, 22, 140], glow: "#b98aff", rim: "#4a2384" },
+  gold: { lid: [[234, 150, 34], [255, 214, 112]], lash: [138, 72, 6], glow: "#ffc94a", rim: "#8a5a10" },
+};
+
+/** Render at Retina density without enlarging the 1920-pixel body.
  * An even face width keeps both offscreen blits centred on whole pixels. */
 export function rigPixels(height: number, dpr: number) {
-  const ratio = Math.min(dpr || 1, 3, RIG_H * (1 + 2 * RIG_PAD) / Math.max(1, height));
+  const ratio = Math.min(dpr || 1, 3, RIG_H * LAYER * (1 + 2 * RIG_PAD) / Math.max(1, height));
   const canvasHeight = Math.max(32, Math.round(height * ratio));
-  const scale = Math.min(1, canvasHeight / (1 + 2 * RIG_PAD) / RIG_H);
+  const scale = Math.min(LAYER, canvasHeight / (1 + 2 * RIG_PAD) / RIG_H);
   const faceHeight = Math.ceil(RIG_H * scale);
   const faceWidth = Math.ceil(RIG_W * scale / 2) * 2;
   const variant: RigSize = faceHeight <= RIG_H * .375 ? "small" : "full";
@@ -82,11 +105,14 @@ export function rigPixels(height: number, dpr: number) {
 const smooth = (from: number, to: number, rate: number, dt: number) => from + (to - from) * (1 - Math.exp(-rate * dt));
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
-export function createRig(canvas: HTMLCanvasElement, opts: { small?: boolean; onPaint?: () => void } = {}): RigHandle {
+export function createRig(canvas: HTMLCanvasElement, opts: { small?: boolean; skin?: SkinId; onPaint?: () => void } = {}): RigHandle {
+  const skin = opts.skin ?? "classic", paint = PAINT[skin];
   let variant: RigSize | undefined;
   const ctx = canvas.getContext("2d")!;
   const face = document.createElement("canvas");
   const fctx = face.getContext("2d")!;
+  /** The body once, scaled to this size at high quality: every frame then copies it pixel for pixel. */
+  const fitted = document.createElement("canvas");
   const glow = document.createElement("canvas");
   const warp = document.createElement("canvas");
   const rim = document.createElement("canvas");   // a soft warm-brown edge for light pages, where cream on cream fades
@@ -105,6 +131,8 @@ export function createRig(canvas: HTMLCanvasElement, opts: { small?: boolean; on
   const t0 = performance.now();
   // state
   const gaze = createGaze();
+  let laughing = 0;
+  let flare = 0, poked = 0;   // a burst of joy and the laugh under a finger, both fading by themselves
   let painted = false, destroyed = false;
   let blinkAt = performance.now() + rand(1500, 4000), blink = 0, lidRest = 0;
   let scale = 1;
@@ -120,8 +148,25 @@ export function createRig(canvas: HTMLCanvasElement, opts: { small?: boolean; on
     if (face.width !== fw || face.height !== fh) {
       face.width = fw; face.height = fh;
       warp.width = fw + 2 * Math.ceil(fw * 0.06); warp.height = fh;
-      if (L) makeGlow();
+      if (L) { fitBody(); makeGlow(); }
     }
+  }
+  function fitBody() {
+    if (!L) return;
+    fitted.width = face.width; fitted.height = face.height;
+    const c = fitted.getContext("2d")!;
+    c.imageSmoothingQuality = "high";
+    // A long way down goes in halves, or thin tips alias.
+    let source: CanvasImageSource = L.body, w = L.body.naturalWidth, h = L.body.naturalHeight;
+    while (w > face.width * 2.2) {
+      const step = document.createElement("canvas");
+      step.width = Math.ceil(w / 2); step.height = Math.ceil(h / 2);
+      const g = step.getContext("2d")!;
+      g.imageSmoothingQuality = "high";
+      g.drawImage(source, 0, 0, step.width, step.height);
+      source = step; w = step.width; h = step.height;
+    }
+    c.drawImage(source, 0, 0, face.width, face.height);
   }
   function makeGlow() {
     if (!L) return;
@@ -133,7 +178,7 @@ export function createRig(canvas: HTMLCanvasElement, opts: { small?: boolean; on
     g.drawImage(L.body, pad, pad, face.width, face.height);
     g.filter = "none";
     g.globalCompositeOperation = "source-in";
-    g.fillStyle = "#ffa040";
+    g.fillStyle = paint.glow;
     g.fillRect(0, 0, glow.width, glow.height);
     rim.width = glow.width; rim.height = glow.height;
     const r = rim.getContext("2d")!;
@@ -142,7 +187,7 @@ export function createRig(canvas: HTMLCanvasElement, opts: { small?: boolean; on
     r.drawImage(L.body, pad, pad, face.width, face.height);
     r.filter = "none";
     r.globalCompositeOperation = "source-in";
-    r.fillStyle = "#8a4514";
+    r.fillStyle = paint.rim;
     r.fillRect(0, 0, rim.width, rim.height);
   }
 
@@ -196,15 +241,33 @@ export function createRig(canvas: HTMLCanvasElement, opts: { small?: boolean; on
     fctx.globalCompositeOperation = "source-over";
   }
 
+  /** The heart of the flame breathes light. His outline never moves. */
+  function burn(now: number, f: BookserFrame) {
+    const beat = .5 + .5 * Math.sin(now / 620) * Math.sin(now / 1370 + 1);
+    const heart = fctx.createRadialGradient(520, 960, 30, 520, 900, 560);
+    heart.addColorStop(0, `rgba(255,250,226,${.05 + .11 * beat + .22 * flare + .1 * f.light})`);
+    heart.addColorStop(1, "rgba(255,250,226,0)");
+    fctx.save();
+    fctx.beginPath(); fctx.rect(0, 0, RIG_W, RIG_H); eyeContour(false); eyeContour(true); fctx.clip("evenodd");
+    fctx.globalCompositeOperation = "source-atop";
+    fctx.fillStyle = heart;
+    fctx.fillRect(0, 0, RIG_W, RIG_H);
+    fctx.restore();
+  }
+
   function drawFace(now: number, dt: number, f: BookserFrame) {
     if (!L) return;
     const s = scale;
     fctx.setTransform(1, 0, 0, 1, 0, 0);
     fctx.clearRect(0, 0, face.width, face.height);
+    fctx.imageSmoothingQuality = "high";
+    fctx.drawImage(fitted, 0, 0);
     fctx.setTransform(s, 0, 0, s, 0, 0);
-    fctx.drawImage(L.body, 0, 0, RIG_W, RIG_H);
     tintBody(f);
+    burn(now, f);
     const expression = expressionEyes(f);
+    expression.squint = Math.max(expression.squint, poked);
+    expression.upper = Math.max(expression.upper, poked); expression.lower = Math.max(expression.lower, poked);
     const pupil = gaze.advance(mood, dt);
     if (now > blinkAt) { blink = now; blinkAt = now + (mood === "speaking" ? rand(4000, 7000) : Math.random() < .2 ? 260 : rand(2800, 6000)); }
     const b = blink ? now - blink : Infinity;
@@ -225,10 +288,14 @@ export function createRig(canvas: HTMLCanvasElement, opts: { small?: boolean; on
       const px = e.cx + e.rx * offset.x, py = e.cy + e.ry * offset.y;
       const w = e.pupil.w * expression.pupil, h = e.pupil.h * expression.pupil;
       fctx.drawImage(img, px - w / 2, py - h / 2, w, h);
-      // A small fixed light source in both pupils, above the cheeks.
+      // The camp fire in his eyes: one clear light above, a small warm one below.
       fctx.beginPath();
-      fctx.arc(px - w * .11, py - h * .19, w * .092, 0, Math.PI * 2);
-      fctx.fillStyle = "#fffbe9";
+      fctx.arc(px - w * .13, py - h * .2, w * .155, 0, Math.PI * 2);
+      fctx.fillStyle = "#fff";
+      fctx.fill();
+      fctx.beginPath();
+      fctx.arc(px + w * .15, py + h * .2, w * .068, 0, Math.PI * 2);
+      fctx.fillStyle = "#fff4e0d9";
       fctx.fill();
       const upper = lid + (1 - lid) * expression.upper;
       const lower = lid + (1 - lid) * expression.lower;
@@ -250,11 +317,13 @@ export function createRig(canvas: HTMLCanvasElement, opts: { small?: boolean; on
         const arch = -.94 * e.ry * (1 - relax);
         const curve = blinkCurve * relax + arch;
         const lift = (blinkCurve * lid - .48 * e.ry * (1 - lid)) * relax + arch;
-        const [r, g, bl] = e.lid;
+        // The lids are his own skin, so they follow the mood's palette like the body around them.
         const ice = f.frost, red = f.heat;
+        const mixed = ([r, g, b]: Rgb, cold: Rgb) => `rgb(${r + (cold[0] - r) * ice},${g + (cold[1] - g) * ice - 52 * red},${b + (cold[2] - b) * ice - 24 * red})`;
         const shade = fctx.createLinearGradient(0, top, 0, bottom);
-        shade.addColorStop(0, `rgb(${248 - 157 * ice},${232 - 75 * ice - 96 * red},${208 + 46 * ice - 99 * red - 95 * f.pride})`);
-        shade.addColorStop(1, `rgb(${238 - 161 * ice},${212 - 72 * ice - 95 * red},${178 + 70 * ice - 94 * red - 70 * f.pride})`);
+        shade.addColorStop(0, mixed(paint.lid[0], [62, 128, 226]));
+        shade.addColorStop(.62, mixed(paint.lid[1], [150, 200, 252]));
+        shade.addColorStop(1, mixed(paint.lid[0], [62, 128, 226]));
         fctx.fillStyle = shade;
         fctx.beginPath();
         fctx.moveTo(left, edge - curve);
@@ -268,7 +337,8 @@ export function createRig(canvas: HTMLCanvasElement, opts: { small?: boolean; on
         fctx.lineTo(right, bottom + e.ry);
         fctx.lineTo(left, bottom + e.ry);
         fctx.fill();
-        fctx.strokeStyle = `rgba(${r - 208 * ice},${g * .85 - 53 * red},${bl * .8 + 183 * ice},${Math.min(1, upper * 3)})`;
+        const [r, g, bl] = paint.lash;
+        fctx.strokeStyle = `rgba(${r - 110 * ice},${g + 10 * ice - 24 * red},${bl + 116 * ice},${Math.min(1, upper * 3)})`;
         fctx.lineWidth = Math.max(2, e.rx * .13 + e.ry * .06 * squint);
         fctx.beginPath();
         fctx.moveTo(left, edge - curve);
@@ -283,7 +353,7 @@ export function createRig(canvas: HTMLCanvasElement, opts: { small?: boolean; on
     levelS = smooth(levelS, Math.min(1, level), level > levelS ? 1 / 0.08 : 1 / 0.2, dt);
     const tickle = f.tickleFace?.amount ?? 0;
     const speakingNow = weight.speaking > 0.5 || !!f.reply;
-    const grin = speakingNow ? 0 : f.tickleFace?.smile ?? 0;
+    const grin = speakingNow ? 0 : Math.max(f.tickleFace?.smile ?? 0, poked);
     if (f.reply) mouthPose(f.reply.shape, f.reply.level, target);
     else if (speakingNow && voiceShape && level > 0.035) mouthPose(voiceShape, level, target);
     else if (speakingNow && !voiceShape && level > 0.05) mouthPose(LOUDNESS, level, target);
@@ -292,11 +362,12 @@ export function createRig(canvas: HTMLCanvasElement, opts: { small?: boolean; on
       target.height = blend("mouth") * (1 - .24 * f.pride - .23 * f.wonder) + .28 * f.beat;
       target.width = 1 - .33 * f.wonder + .12 * f.pride + .1 * f.joy + .06 * f.laugh;
       target.round = f.wonder;
-      if (grin && f.tickleFace) {
+      if (grin) {
         // Keep the original painted smile. The corners spread first,
         // then the jaw drops in time with each audible chuckle.
-        target.height += (.69 + .76 * f.tickleFace.beat - target.height) * grin;
-        target.width += (1.26 + .08 * f.tickleFace.beat - target.width) * grin;
+        const beat = f.tickleFace?.beat ?? .5 + .5 * Math.sin(now / 62);
+        target.height += (.69 + .76 * beat - target.height) * grin;
+        target.width += (1.26 + .08 * beat - target.width) * grin;
         target.round *= 1 - grin;
       }
     }
@@ -333,8 +404,15 @@ export function createRig(canvas: HTMLCanvasElement, opts: { small?: boolean; on
 
   // Two rising embers made of the real spark. Fade before wrapping.
   function embers(t: number, f: BookserFrame, fw: number, fh: number) {
-    const strength = Math.min(1, f.pride + .7 * f.wonder + .46 * f.laugh + .62 * f.light);
-    if (!L || strength < .01 || opts.small) return;
+    if (!L || opts.small) return;
+    // A burst: a dozen sparks fly up and out of the tips, once.
+    if (flare > .02) for (let i = 0; i < 12; i++) {
+      const k = Math.min(1, (1 - flare) * (1.05 + (i % 4) * .12)), side = i % 2 ? 1 : -1, spread = .12 + (i * 37 % 11) / 26;
+      const x = fw * side * (spread + .2 * k), y = -fh * (.52 + (i * 53 % 7) / 24 + .36 * k), s = fw * (.05 + (i * 29 % 5) / 60) * (1 - .45 * k);
+      ctx.globalAlpha = Math.sin(Math.PI * Math.min(1, k * .92 + .08));
+      ctx.drawImage(L.spark, x - s, y - s, s * 2, s * 2);
+    }
+    const strength = Math.min(1, .3 + f.pride + .7 * f.wonder + .46 * f.laugh + .62 * f.light);
     for (const side of [-1, 1]) {
       const phase = (Math.max(0, t) * .5 + (side < 0 ? .12 : .57)) % 1;
       const peak = Math.sin(Math.PI * phase);
@@ -362,6 +440,9 @@ export function createRig(canvas: HTMLCanvasElement, opts: { small?: boolean; on
     size();
     for (const m of MOODS) weight[m] = smooth(weight[m], m === mood ? 1 : 0, 1 / 0.1, dt);   // ~300 ms ease
     const speaking = mood === "speaking";
+    flare = Math.max(0, flare - dt / 1.15);
+    poked = Math.max(0, poked - dt / .3);
+    if (laughing > 0) { laughing -= dt; poked = Math.min(1, poked + dt / .1 + dt / .3); }
     const f = react(input, speaking ? tone : undefined, speaking ? level : 0, dt);
     drawFace(now, dt, f);
     swayPhase += dt * (blend("speed") + f.heat * .36 - f.frost * .24 + f.plume * .26 + f.laugh * .51);
@@ -375,7 +456,7 @@ export function createRig(canvas: HTMLCanvasElement, opts: { small?: boolean; on
     const baseX = Math.round(W / 2), baseY = Math.round(H - fh * RIG_PAD);
     ctx.translate(baseX, baseY);
     // glow behind him
-    const pulse = .74 + .06 * Math.sin(t * 1.2) + .06 * levelS + .1 * f.light + .08 * f.energy;
+    const pulse = .7 + .08 * Math.sin(t * 1.2) + .04 * Math.sin(t * 3.7) + .06 * levelS + .1 * f.light + .08 * f.energy + .2 * flare;
     const gp = (glow.width - fw) / 2;
     if (!document.documentElement.classList.contains("dark") && !canvas.closest(".shyraq-real")) {
       ctx.globalAlpha = 0.42;
@@ -389,7 +470,7 @@ export function createRig(canvas: HTMLCanvasElement, opts: { small?: boolean; on
     const strip = opts.small ? 3 : 2;
     const still = fh * 0.56;               // below the eyes' tops nothing sways
     const amp = fw * Math.min(.05, blend("sway") * (1 - .48 * f.frost)
-      + .014 * f.heat + .016 * f.plume + .012 * f.joy + .017 * f.laugh + .007 * f.light);
+      + .014 * f.heat + .016 * f.plume + .012 * f.joy + .017 * f.laugh + .007 * f.light + .014 * flare);
     const margin = (warp.width - fw) / 2;
     wctx.setTransform(1, 0, 0, 1, 0, 0);
     wctx.clearRect(0, 0, warp.width, warp.height);
@@ -409,7 +490,7 @@ export function createRig(canvas: HTMLCanvasElement, opts: { small?: boolean; on
   function pick(want: RigSize) {
     if (want === variant) return;
     variant = want;
-    void loadRig(want).then(l => { if (destroyed || variant !== want) return; L = l; size(); makeGlow(); if (!running) draw(performance.now(), 0); }).catch(() => {});
+    void loadRig(want, skin).then(l => { if (destroyed || variant !== want) return; L = l; size(); fitBody(); makeGlow(); if (!running) draw(performance.now(), 0); }).catch(() => {});
   }
   size();
 
@@ -418,8 +499,13 @@ export function createRig(canvas: HTMLCanvasElement, opts: { small?: boolean; on
     setExpression(next) { input = next; },
     setMood(m) { if (m !== "speaking") tone = undefined; mood = m; },
     setLevel(v, shape, delivery) { level = v; voiceShape = shape; tone = delivery; },
-    celebrate() { /* he stands: no hop (owner, 2026-12-18) */ },
-    async renderAt(now, dt = 1 / 60) { await loadRig(variant ?? "full"); if (!L) L = await loadRig(variant ?? "full"); draw(now, dt); },
+    celebrate() { flare = 1; },   // he stands: sparks and light, no hop (owner, 2026-12-18)
+    poke() { flare = Math.max(flare, .85); laughing = .8; },
+    async renderAt(now, dt = 1 / 60) {
+      const ready = await loadRig(variant ?? "full", skin);
+      if (!L) { L = ready; size(); fitBody(); makeGlow(); }
+      draw(now, dt);
+    },
     start() { if (running) return; running = true; last = 0; lastDraw = 0; raf = requestAnimationFrame(frame); },   // dt restarts: no jump on resume
     stop() { running = false; cancelAnimationFrame(raf); },
     destroy() { destroyed = true; running = false; cancelAnimationFrame(raf); },

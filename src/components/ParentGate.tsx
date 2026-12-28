@@ -9,7 +9,7 @@
  * Состояние разрешения и счётчик попыток живут в ParentAccess.
  */
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Delete, Lock, ScanFace, ShieldCheck } from "lucide-react";
 import { RoomSheet } from "./RoomControls";
 import { useParentAccess } from "./ParentAccess";
@@ -23,6 +23,8 @@ import { saveParentAccess, setParentRecovery } from "@/lib/firestore";
 import { gateCopy, type GatePurpose } from "@/lib/parentCopy";
 import { prepareParentProof } from "@/lib/parentSignIn";
 import { hasParentSignIn, reauthenticateParent } from "@/lib/auth";
+import { Back, CodePad, LanguagePills, usePath } from "@/path/parts";
+import { shyrakShell } from "@/lib/shell";
 
 interface Props {
   onUnlocked?: () => void;
@@ -42,6 +44,7 @@ export function ParentGate({ onUnlocked, onCancel, purpose = "dashboard" }: Prop
   const { uid, access, gate, setGate } = parent;
   const { language } = useGuidePreferences();
   const c = gateCopy[language];
+  const { t } = usePath();
 
   const [stage, setStage] = useState<Stage | null>(() =>
     !access ? null : access.pinHash ? "enter" : "create");
@@ -59,6 +62,8 @@ export function ParentGate({ onUnlocked, onCancel, purpose = "dashboard" }: Prop
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [faceReady, setFaceReady] = useState(false);
+  /** The recovery question behind «Забыли код?» for a parent who can also just sign in again. */
+  const [asking, setAsking] = useState(false);
   const autoFace = useRef(false);
   const mounted = useRef(false);
   useLayoutEffect(() => {
@@ -111,7 +116,8 @@ export function ParentGate({ onUnlocked, onCancel, purpose = "dashboard" }: Prop
   /** Код подтверждён или создан: дальше вопрос (если его нет), Face ID, вход. */
   const afterCode = (fresh: boolean) => {
     setPin(""); setConfirmPin(""); setError("");
-    if (!access?.recovery && !questionLater.has(uid)) {
+    // A signed-in parent who forgets the code signs in again: no question to make up and remember.
+    if (!access?.recovery && !questionLater.has(uid) && !(shyrakShell && hasParentSignIn())) {
       setOptionalQuestion(!fresh);
       setStage("question");
       return;
@@ -158,17 +164,21 @@ export function ParentGate({ onUnlocked, onCancel, purpose = "dashboard" }: Prop
   const submit = async (value: string) => {
     if (stage === "create") {
       if (!isValidPin(value)) { setError(c.mismatch); setPin(""); return; }
-      setStage("confirm");
-      return;
+      if (!shyrakShell) { setStage("confirm"); return; }
+      // The parent sees the digits while typing, so once is enough; a moment to read the last one.
+      setBusy(true);
+      await new Promise(resolve => window.setTimeout(resolve, 650));
+      setBusy(false);
+      if (!mounted.current) return;
     }
-    if (stage === "confirm") {
-      if (value !== pin) {
+    if (stage === "confirm" || stage === "create") {
+      if (stage === "confirm" && value !== pin) {
         setError(c.mismatch);
         setPin(""); setConfirmPin(""); setStage("create");
         return;
       }
       const hash = await hashPin(value, uid);
-      if (!access?.recovery) {
+      if (!access?.recovery && !(shyrakShell && hasParentSignIn())) {
         // Код без вопроса не сохраняем: сначала вопрос, потом всё вместе.
         setPendingHash(hash);
         afterCode(true);
@@ -177,11 +187,11 @@ export function ParentGate({ onUnlocked, onCancel, purpose = "dashboard" }: Prop
       setBusy(true);
       try {
         await saveParentAccess(uid, hash);
-        parent.setAccess({ pinHash: hash, recovery: access.recovery });
+        parent.setAccess({ pinHash: hash, recovery: access?.recovery ?? null });
         afterCode(true);
       } catch {
         setError(c.saveFailed);
-        setConfirmPin("");
+        setConfirmPin(""); if (stage === "create") setPin("");
       } finally {
         setBusy(false);
       }
@@ -251,6 +261,7 @@ export function ParentGate({ onUnlocked, onCancel, purpose = "dashboard" }: Prop
     setError("");
     try {
       await reauthenticateParent();
+      setGate(registerSuccess());
       startReset();
     } catch {
       setError(c.reauthFailed);
@@ -268,6 +279,61 @@ export function ParentGate({ onUnlocked, onCancel, purpose = "dashboard" }: Prop
     try { localStorage.setItem(faceDeclinedKey(uid), "1"); } catch { /* Спросим в следующий раз. */ }
     finish();
   };
+
+  // The campfire shell: the same lock as one calm page, with «Назад» where it is everywhere else.
+  if (shyrakShell) {
+    const heading = access === null ? c.enterTitle : stage === "question" ? c.questionTitle : stage === "face" ? c.faceTitle : stage === "forgot" ? c.forgot
+      : stage === "create" ? (resetting ? c.resetTitle : c.createTitle) : c.enterTitle;
+    const notes = <>
+      {error && <p role="alert" className="wy-error">{error}</p>}
+      {locked && <p className="wy-soft">{c.wait(lockoutSecondsLeft(gate, now))}</p>}
+    </>;
+    const leave = stage === "forgot" ? () => { setStage("enter"); setAnswer(""); setError(""); setAsking(false); } : stage === "face" ? finish : onCancel;
+    const signedIn = hasParentSignIn(), recovery = access?.recovery;
+    let body: ReactNode;
+    if (access === null) body = <><p role="alert" className="wy-soft">{c.loadFailed}</p><button type="button" className="wy-gold" onClick={parent.reload}>{c.retry}</button></>;
+    else if (!access || stage === null) body = <p className="wy-soft" role="status">{c.loading}</p>;
+    else if (stage === "question") body = <form className="wy-form" onSubmit={saveQuestion}>
+      <p className="wy-soft">{c.questionHint}</p>
+      <div className="wy-options" role="group" aria-label={c.questionTitle}>{RECOVERY_QUESTIONS.map(q => <button key={q} type="button" className="wy-plain" aria-pressed={question === q} onClick={() => setQuestion(q)}>{c.questions[q]}</button>)}</div>
+      <label className="wy-field" htmlFor="parent-answer">{c.answer}</label>
+      <input id="parent-answer" className="wy-input" value={answer} maxLength={80} autoComplete="off" onChange={event => { setAnswer(event.target.value); setError(""); }} />
+      {notes}
+      <button className="wy-gold" disabled={busy}>{c.save}</button>
+      {optionalQuestion && <button type="button" className="wy-link" onClick={skipQuestion}>{c.later}</button>}
+    </form>;
+    else if (stage === "face") body = <><p className="wy-soft">{c.faceHint}</p>
+      <button type="button" className="wy-gold" disabled={busy} onClick={() => void enableFace()}>{c.faceOn}</button>
+      <button type="button" className="wy-link" disabled={busy} onClick={declineFace}>{c.later}</button></>;
+    else if (stage === "forgot") body = <>
+      {signedIn && !asking && <><p className="wy-soft">{t.parent.codeAgain}</p>{notes}<button type="button" className="wy-gold" disabled={busy} onClick={() => void reauth()}>{busy ? c.loading : c.reauth}</button></>}
+      {recovery && (asking || !signedIn) && <form className="wy-form" onSubmit={checkAnswer}>
+        <p className="wy-soft">{c.forgotHint}</p>
+        <label className="wy-field" htmlFor="parent-recovery">{c.questions[recovery.question]}</label>
+        <input id="parent-recovery" className="wy-input" value={answer} maxLength={80} autoComplete="off" disabled={locked} onChange={event => { setAnswer(event.target.value); setError(""); }} />
+        {notes}
+        <button className="wy-gold" disabled={busy || locked}>{c.check}</button>
+      </form>}
+      {signedIn && recovery && !asking && <button type="button" className="wy-link" onClick={() => { setAsking(true); setError(""); }}>{c.questions[recovery.question]}</button>}
+      {!signedIn && !recovery && <><p className="wy-soft">{c.noQuestion}</p>{notes}</>}
+    </>;
+    else body = <>
+      <p className="wy-soft">{stage === "create" ? c.createWhy : c.purpose[purpose]}</p>
+      <CodePad value={pin} open={stage === "create"} error={!!error} disabled={locked || busy} digits={c.digits} erase={c.erase} onDigit={press} onErase={erase} />
+      {notes}
+      {stage === "enter" && hasBiometric(uid) && <button type="button" className="wy-plain" disabled={busy || locked} onClick={() => void tryFace()}><ScanFace size={22} aria-hidden="true" />{c.faceUse}</button>}
+      {stage === "enter" && <button type="button" className="wy-link" onClick={() => { setStage("forgot"); setError(""); }}>{c.forgot}</button>}
+    </>;
+    const Icon = stage === "face" ? ScanFace : stage === "enter" || !stage ? Lock : ShieldCheck;
+    return <RoomSheet page title={heading} onClose={leave} className="wy wy-gate">
+      <header className="wy-top">{leave ? <Back onClick={leave} /> : <span />}<div className="wy-right"><LanguagePills /></div></header>
+      <div className="wy-gate-body">
+        <span className="wy-lock" aria-hidden="true"><Icon size={27} strokeWidth={2.3} /></span>
+        <h1>{heading}</h1>
+        {body}
+      </div>
+    </RoomSheet>;
+  }
 
   if (access === null) {
     return (

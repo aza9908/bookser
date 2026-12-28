@@ -136,3 +136,11 @@
 .bs-agree input { margin: 1px 0 0; flex: 0 0 22px; width: 22px; height: 22px; accent-color: var(--primary); }
 .bs-consent .bs-action { margin-top: 14px; }
 .bs-consent .bs-action:disabled { cursor: default; }
+
+/* The app's own paper, copper and gold, by day and by night, as on every other screen of the clear path. */
+.bs-start { --violet: #8a3a0a; --primary: #c8923a; --wash: #f3e4c6; --ink: #3a2414; --sub: #6b5440; background: radial-gradient(90% 60% at 50% 30%, #fff6e3, transparent 75%), #f6ecd9; color: var(--ink); }
+.dark .bs-start { --violet: #ffc58a; --primary: #c8923a; --wash: #2f1f15; --ink: #f6ecd9; --sub: #cdbfab; background: #140d09; }
+.bs-start .bs-action { min-height: 60px; border-radius: 999px; background: linear-gradient(#f6d98a, #c8923a); box-shadow: inset 0 2px #fbe9b4, 0 4px #8a5a18, 0 9px 18px #5a3a2033; color: #3a2208; font-weight: 800; }
+.bs-start .bs-agree { border: 2px solid #c8923a66; }
+.bs-start .bs-agree input { accent-color: #a8641a; }
+.bs-start .bs-prev { width: auto; padding: 0 16px 0 5px; gap: 9px; border: 2px solid #c8923a; border-radius: 999px; background: linear-gradient(#4d3526, #2b1a11); color: #fff3dc; box-shadow: 0 3px 0 #1b100a; }

@@ -1,5 +1,5 @@
 /* All costume positions are fractions of the original full-body pose.
-   The forest's button is already pinned to the tracked 250 x 310 flame.
+   The forest's button is pinned to the live Bookser's box; the pieces keep the flame's own 250 x 310 box inside it.
    Each square cut-out leaves more empty room below the character. */
 .xp-finery, .xp-sample {
   pointer-events: none;
@@ -10,11 +10,12 @@
 }
 .xp-finery { position: absolute; inset: 0; }
 .sh-mascot[data-recorded] > .xp-finery {
+  inset: 9.75% auto auto 12.6%; width: 74.4%; height: 77.1%;
   --xp-span: 1.27;
   --xp-centre: 53%;
   --xp-base: 94%;
 }
-.sh-mascot:not([data-recorded]) > .bookser:not(.bookser-skin) + .xp-finery {
+.sh-mascot:not([data-recorded]) > .bookser + .xp-finery {
   --xp-base: 91%;
   --xp-centre: 53%;
 }

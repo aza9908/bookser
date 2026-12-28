@@ -284,6 +284,10 @@ export function useSpeechReader(opts: SpeechReaderOptions): SpeechReaderApi {
     const { cursor, length } = alignerRef.current;
     motion.current.aim(candidate, cursor, length);
     if (motion.current.pending && motionFrame.current === undefined) advanceMotion();
+    // Every other word is released as soon as it is heard, but the last one keeps the marker until the
+    // server verifies it. Show it as heard at once (the marker, credit and page end do not change).
+    const last = wordElsRef.current.get(motion.current.lastWord);
+    last?.toggleAttribute("data-heard", length > 0 && candidate >= length && motion.current.index >= motion.current.lastWord);
   }, [advanceMotion]);
   const showHeard = useCallback((spoken: string[], settle = false, timing?: HeardTiming) => {
     focusRef.current.heard(spoken, settle, timing);
@@ -627,6 +631,12 @@ export function useSpeechReader(opts: SpeechReaderOptions): SpeechReaderApi {
         },
         stalled: () => focusRef.current.auditor.needsRecovery,
         retrying: () => alignerRef.current.awaitingRetry,
+        // Only at the very end: everything before the last two words is already verified, so an early
+        // close can never cost the reader a word in the middle of the page.
+        pageEnding: () => {
+          const { cursor, length } = alignerRef.current;
+          return length > 0 && length - cursor <= 2 && focusRef.current.motionTarget >= length;
+        },
         transcript: (text, final, stablePartial, attempt) => {
           if (wantListeningRef.current && listeningRef.current) return transcriptRef.current(text, final, true, stablePartial, attempt);
         },

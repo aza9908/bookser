@@ -16,7 +16,9 @@ const stubs = {
   "@/lib/parentSignIn": 'export const providerOrder = () => ["apple","google"], prepareTelegram = null, TELEGRAM_BOT_ID = 0',
   "@/lib/webIdentity": "export const directWebSignIn = false",
 };
-const result = await build({
+// Schools and classes are closed for now (SCHOOL_OPEN): the first tests keep those rooms from rotting for the day
+// they open again, «closed» holds the front door as it is today.
+const bundle = school => build({
   stdin: { resolveDir: process.cwd(), loader: "tsx", contents: `
     import {renderToStaticMarkup} from "react-dom/server";
     import ReadingStart from "./src/pages/ReadingStart";
@@ -32,12 +34,14 @@ const result = await build({
   external: ["react", "react-dom", "lucide-react"], alias: { "@": resolve("src") },
   loader: {".webp":"empty",".css":"empty",".svg":"empty"},
   plugins: [{name:"welcome-test",setup(b) {
-    b.onResolve({filter:/.*/}, ({path}) => Object.hasOwn(stubs,path) ? {path, namespace:"mock"} : undefined);
-    b.onLoad({filter:/.*/,namespace:"mock"}, ({path}) => ({contents:stubs[path]}));
+    b.onResolve({filter:/.*/}, ({path}) => Object.hasOwn(stubs,path) || path === "@/lib/classEntry" ? {path, namespace:"mock"} : undefined);
+    b.onLoad({filter:/.*/,namespace:"mock"}, ({path}) => ({resolveDir:process.cwd(), contents: stubs[path] ??
+      `export * from "./src/lib/classEntry"; export const SCHOOL_OPEN = ${school};`}));
   }}],
 });
+const [open, closed] = (await Promise.all([bundle(true), bundle(false)])).map(built => built.outputFiles[0].text);
 
-function preview(language, commands = [], {confirm=true, loading=false, film=false}={}) {
+function preview(language, commands = [], {confirm=true, loading=false, film=false, school=true}={}) {
   const visits = [], authCalls = [];
   const fixture = {
     language, spoken: true, setLanguage: () => {}, done: () => visits.push(["done"]),
@@ -73,7 +77,7 @@ function preview(language, commands = [], {confirm=true, loading=false, film=fal
     }
     return create(tag,props,key);
   };
-  new Function("module","require","fixture","matchMedia",result.outputFiles[0].text)(mod, name =>
+  new Function("module","require","fixture","matchMedia",school ? open : closed)(mod, name =>
     name === "react/jsx-runtime" ? { ...runtime, jsx:intercept(runtime.jsx), jsxs:intercept(runtime.jsxs) } : require(name), fixture,
     () => ({matches: true}));
   const html = film ? mod.exports.intro() : mod.exports.render();
@@ -93,7 +97,7 @@ for (const language of ["ru", "kk", "en"]) {
   test(language + " shows the guide without asking the child to read or use the microphone", () => {
     const {html, authCalls, firstStory, accountButton} = preview(language);
     assert.doesNotMatch(html, /sign-in-apple|sign-in-google|<video|<audio|<article|<input|bs-paths|fs-words|fs-mic|[МM][БB]/);
-    assert.doesNotMatch(result.outputFiles[0].text, /getUserMedia|useFirstStoryMic|vosk-browser|createMediaStreamSource/);
+    for (const code of [open, closed]) assert.doesNotMatch(code, /getUserMedia|useFirstStoryMic|vosk-browser|createMediaStreamSource/);
     assert.equal(accountButton.onClick, firstStory.onAccount);
     assert.ok(!accountButton.disabled);
     assert.deepEqual(authCalls, []);
@@ -127,6 +131,24 @@ for (const language of ["ru", "kk", "en"]) {
       assert.deepEqual(picked.authCalls, [provider]);
       assert.deepEqual(picked.visits, [[path === "teacher" ? "/classroom" : "/",{replace:true}]]);
     }
+  });
+}
+for (const [language, account] of [["ru", "Уже есть аккаунт? Войти"], ["kk", "Аккаунтыңыз бар ма? Кіру"], ["en", "Already have an account? Sign in"]]) {
+  test(language + " has one plain way to sign in and no door to a class while schools are closed", () => {
+    const see = clicks => preview(language, clicks, {school:false});
+    const rooms = /класс|учител|сынып|мұғалім|teacher|join a class|student/i;
+    const first = see([]), sign = see(["roles"]);
+    assert.ok(first.html.includes(account));
+    for (const {html, authCalls} of [first, sign]) { assert.doesNotMatch(html, rooms); assert.deepEqual(authCalls, []); }
+    assert.match(sign.html, /sign-in-apple.*sign-in-google/s);
+    assert.doesNotMatch(sign.html, /data-open=/);
+    for (const provider of ["apple", "google"]) {
+      const picked = see(["roles", "sign-in-provider sign-in-" + provider]);
+      assert.deepEqual(picked.authCalls, [provider]);
+      assert.deepEqual(picked.visits, [["/", {replace:true}]]);
+    }
+    assert.match(see(["roles", "back"]).html, /fs-guide/);
+    assert.deepEqual(see(["shelf"]).visits, [["/library", {replace:true}]]);
   });
 }
 test("failed logins do not navigate and pending session lookup still allows the guide", () => {

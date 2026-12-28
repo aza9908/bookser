@@ -143,8 +143,8 @@ if hashlib.sha256((web / "shyrak/intro-story-ru.m4a").read_bytes()).hexdigest() 
 for product in (b"bookser_pro_monthly", b"bookser_class_monthly", b"bookser_school_monthly"):
     if not any(product in chunk for chunk in chunks):
         problems.append("Missing StoreKit product in iOS web bundle: " + product.decode())
-for url in (b"https://aza9908.github.io/readaloud/bookser/privacy.html",
-            b"https://aza9908.github.io/readaloud/bookser/terms.html"):
+for url in (b"https://aza9908.github.io/bookser/bookser/privacy.html",
+            b"https://aza9908.github.io/bookser/bookser/terms.html"):
     if not any(url in chunk for chunk in chunks):
         problems.append("Unexpected or missing Bookser policy URL: " + url.decode())
 privacy = Path(app) / "PrivacyInfo.xcprivacy"

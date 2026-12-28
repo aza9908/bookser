@@ -122,3 +122,24 @@
   .bp-art i:nth-of-type(even) { animation-delay:-2s; }
   @keyframes bp-glimmer { to { opacity:.42; transform:scale(.67); } }
 }
+
+/* The same paper and copper as the rest of the app. */
+.bp-home { --bp-paper:#fffaf0; --bp-line:#e3cfae; --bp-text:#3a2414; --bp-faint:#6b5440; --bp-alt:#f6ecd9; background: radial-gradient(90% 60% at 50% 30%,#fff6e3,transparent 75%),var(--bp-alt); }
+.dark .bp-home { --bp-paper:#241811; --bp-line:#4a3020; --bp-text:#f6ecd9; --bp-faint:#cdbfab; --bp-alt:#140d09; background: var(--bp-alt); }
+.bp-home .bp-menu > * > span, .bp-home .bp-menu > button:nth-child(2) > span, .bp-home .bp-menu .bp-credits > span { background:#f2dfb4; color:#9a6410; }
+.dark .bp-home .bp-menu > * > span, .dark .bp-home .bp-menu > button:nth-child(2) > span, .dark .bp-home .bp-menu .bp-credits > span { background:#3a2817; color:#ffd98a; }
+
+/* The subscription and its plans: the same paper, copper and gold. */
+.bp-offer { min-height:100dvh; padding-top:env(safe-area-inset-top); color:#3a2414; background:radial-gradient(90% 60% at 50% 30%,#fff6e3,transparent 75%),#f6ecd9; }
+.dark .bp-offer { color:#f6ecd9; background:#140d09; }
+.bp-offer .text-brand-500 { color:#8a3a0a; }
+.dark .bp-offer .text-brand-500 { color:#ffc58a; }
+.bp-offer .text-ink-faint { color:#6b5440; }
+.dark .bp-offer .text-ink-faint { color:#cdbfab; }
+.bp-offer li > span { background:#f2dfb4; }
+.dark .bp-offer li > span { background:#3a2817; }
+.bp-offer [role="radio"] { background:#fffdf7; border-color:#e3cfae; }
+.bp-offer [role="radio"][aria-checked="true"] { background:#fff3d6; border-color:#c8923a; }
+.bp-offer [role="radio"][aria-checked="true"] > div > span { background:#a8641a; border-color:#a8641a; }
+.dark .bp-offer [role="radio"] { background:#241811; border-color:#4a3020; }
+.dark .bp-offer [role="radio"][aria-checked="true"] { background:#33210f; border-color:#c8923a; }

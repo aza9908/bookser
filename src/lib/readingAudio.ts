@@ -119,6 +119,7 @@ export class ReadingAudio {
     // pages 62.5 → 66.7 %, false credit 0; Russian and English did not gain, English word by word lost 1.1).
     contextAfterKazakh: 99,
     trailKeep: 11,     // 20 ms frames of trailing quiet kept in a look (the rest is not sent)
+    pageEndPause: 0.24, // quiet that closes the phrase once the page's last word was heard; 0 = off (waitForPause, 0.4-0.72 s)
     pauseFinish: 1,    // 1: a pause probe whose every tail word agrees closes the phrase at once
     lostTail: 1,       // 1: words heard after a lost boundary still move the focus (display only); 0 = the release rule
   };
@@ -162,6 +163,13 @@ export class ReadingAudio {
     // The first result can arrive after the next word has already started.
     if (item.voiced > this.rate * 1.5 || item.reading.closed.length) return false;
     return item.retry ||= !!this.retrying?.();
+  }
+
+  /** True once the page's last word has been heard (display focus, never credit). */
+  pageEnding?: () => boolean;
+  private atPageEnd(item: Utterance) {
+    const pause = ReadingAudio.tuning.pageEndPause;
+    return pause > 0 && item.quiet >= this.rate * pause && item.voiced >= this.rate * 0.2 && !!this.pageEnding?.();
   }
 
   constructor(private rate: number, private retrying?: () => boolean, private adaptive = false, private language?: string) {
@@ -303,7 +311,10 @@ export class ReadingAudio {
     // Leave isolated words and short breaths on the normal detector.
     const sentenceBreak = this.adaptive && this.roundTrip >= 0.55 &&
       item.voiced >= this.rate * 2 && item.length >= this.rate * 2.8;
-    const quietEnd = item.quiet >= this.rate * (retry || sentenceBreak ? 0.34 : this.pace.waitForPause);
+    // The page's last word has been heard and no word follows it on this page: close the phrase at the
+    // pause probe instead of waiting out a pause between words. The audio sent is the same (`trailKeep`).
+    const pageEnd = !retry && this.atPageEnd(item);
+    const quietEnd = pageEnd || item.quiet >= this.rate * (retry || sentenceBreak ? 0.34 : this.pace.waitForPause);
     const atLimit = item.length >= this.rate * MAX_WINDOW_SECONDS;
     const paused = item.quiet >= this.rate * FINAL_PAUSE_SECONDS;
     // If the cut lands in silence, finish measuring the existing pause

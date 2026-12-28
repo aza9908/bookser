@@ -7,6 +7,8 @@ import {
 import { ChildSkeleton } from "@/components/ChildShell";
 import { useFamilyReaders } from "@/components/FamilyReaders";
 import { ParentGate } from "@/components/ParentGate";
+import { shyrakShell } from "@/lib/shell";
+import { PageBar } from "@/path/parts";
 import { useGuidePreferences } from "@/hooks/useGuidePreferences";
 import type { Language } from "@/lib/types";
 import fox from "@/assets/companions/fox.webp";
@@ -108,10 +110,10 @@ export function MatchPage({ language, back }: {language: Language; back: () => v
   const head = mode === "scores" ? c.score : c.title;
   return <main className="reading-arena" lang={language}>
     <div className="ra-wrap">
-      <header className="ra-header">
+      {shyrakShell ? <PageBar title={head} back={exit} /> : <header className="ra-header">
         <button onClick={exit} aria-label={c.back}><ArrowLeft /></button>
         <h1>{head}</h1>
-      </header>
+      </header>}
       {mode === "lobby" && <>
         <section className="ra-cover">
           <div className="ra-team">

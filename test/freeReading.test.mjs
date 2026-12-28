@@ -77,6 +77,12 @@ const mocks = {
   "@/components/ChildShell": "export const ChildSkeleton = () => null",
   "@/lib/shell": "export const shyrakShell = true",
   "@/lib/appearance": "export const markChildArea = () => {}",
+  "@/path/parts": 'export const Opening = () => "checking", Back = ({onClick, label = "back"}) => <button onClick={onClick}>{label}</button>',
+  "@/path/Setup": "export const Setup = () => null",
+  "@/path/SignIn": 'export const SignIn = () => "sign-in"',
+  "@/path/Who": 'export default () => "all-profiles"',
+  "@/path/Books": 'export default () => "full-library"',
+  "@/path/Parents": 'export default () => "reports"',
   "@/shyrak/WordTooltip": "export const WordTooltip = () => null",
   "@/shyrak/state": "export const markIntroSeen = () => {}, startWithIntro = () => !!fixture.launchFilm",
   "@/shyrak/IntroStory": 'export default () => "opening-film"',
@@ -107,9 +113,9 @@ const result = await build({
   plugins: [{ name: "free-reading", setup(b) {
     b.onResolve({ filter: /.*/ }, ({ path }) => {
       if (Object.hasOwn(mocks, path) || path.startsWith("@/pages/") && !["PaywallPage", "FreeShelf", "ClassroomAccess"].includes(path.split("/").at(-1))
-        || ["@/shyrak/ShyrakHome", "./FreeShelf.css"].includes(path)) return { path, namespace: "fixture" };
+        || ["@/shyrak/ShyrakHome", "./FreeShelf.css", "@/path/Hello", "@/path/Save", "@/path/Home", "@/path/Rewards"].includes(path)) return { path, namespace: "fixture" };
     });
-    b.onLoad({ filter: /.*/, namespace: "fixture" }, ({ path }) => ({ resolveDir: process.cwd(), contents: mocks[path] ?? "export default () => null" }));
+    b.onLoad({ filter: /.*/, namespace: "fixture" }, ({ path }) => ({ resolveDir: process.cwd(), loader: "jsx", contents: mocks[path] ?? "export default () => null" }));
   } }],
 });
 
@@ -132,6 +138,11 @@ function render(path, options = {}) {
         taps.shift();
         props.onDetails();
       }
+      // «Назад» is a shared button: press it from the page that owns it, too.
+      if (typeof tag === "function" && props?.onClick && props.label && props.label === taps[0] && !props.disabled) {
+        taps.shift();
+        props.onClick();
+      }
       if (tag === "button" && !props.disabled && taps.length) {
         const children = [].concat(props.children);
         if (props["aria-label"] === taps[0] || children.some(node => node?.props?.children === taps[0])) {
@@ -143,7 +154,7 @@ function render(path, options = {}) {
     };
     return { ...runtime, jsx: interact(runtime.jsx), jsxs: interact(runtime.jsxs) };
   }
-  instantiate(mod, load, fixture, { location }, location);
+  instantiate(mod, load, fixture, { location, addEventListener() {} }, location);
   return mod.exports.render();
 }
 

@@ -39,7 +39,7 @@ books/{bookId}                               — книги; страницы в
 
 Локальный симулятор Bookser в WhatsApp поддерживает казахский и русский языки. Для пробного чтения доступны учебные расшифровки и вымышленные профили. [Запуск симулятора и подключение Meta](whatsapp/README.md)
 
-На iPhone, iPad и Mac можно открыть [демонстрационную комнату чтения в Safari](https://aza9908.github.io/readaloud/). Для сборки приложения на SwiftUI используйте [проект для Xcode](apple/README.md). Демо работает с вымышленными профилями и хранит результаты до закрытия или перезагрузки страницы.
+На iPhone, iPad и Mac можно открыть [демонстрационную комнату чтения в Safari](https://aza9908.github.io/bookser/). Для сборки приложения на SwiftUI используйте [проект для Xcode](apple/README.md). Демо работает с вымышленными профилями и хранит результаты до закрытия или перезагрузки страницы.
 
 ### 1. Firebase-проект
 
@@ -119,7 +119,7 @@ git init
 git add .
 git commit -m "ReadAloud v2.0 — Firebase migration + performance fix + custom books"
 git branch -M main
-git remote add origin git@github.com:aza9908/readaloud.git
+git remote add origin git@github.com:aza9908/bookser.git
 git push -u origin main
 ```
 

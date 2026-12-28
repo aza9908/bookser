@@ -5,7 +5,8 @@ import { ParentHome } from "@/components/ParentHome";
 import { PARENT_COPY } from "@/lib/parentDashboardCopy";
 import { useGuidePreferences } from "@/hooks/useGuidePreferences";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Check } from "lucide-react";
+import { Check } from "lucide-react";
+import { Back } from "@/path/parts";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ParentGate } from "@/components/ParentGate";
 import { DeleteAccountCard } from "@/components/DeleteAccountCard";
@@ -149,19 +150,18 @@ export default function PaywallPage({ user, unreachable, onSubscribed, onRetry, 
         <button type="button" onClick={() => setDeletion("open")}>{parent.deleteAccount}</button>} />;
   }
   return (
-    <div className="min-h-dvh flex flex-col" lang={language}>
+    <div className="bp-offer min-h-dvh flex flex-col" lang={language}>
       {/* Сетка, а не justify-between: логотип точно по центру. */}
       <header className="grid grid-cols-[1fr_auto_1fr] items-center px-5 py-4">
         {onFree ? (
-          <button type="button" aria-label={c.back} disabled={busy}
-            className="w-11 h-11 grid place-items-center rounded-2xl bg-white/70 dark:bg-white/10 shadow-soft"
-            onClick={() => { setStage("family"); setError(""); setNotice(""); }}>
-            <ArrowLeft size={20} aria-hidden="true" />
-          </button>
+          <span className="justify-self-start">
+            <Back label={c.back} disabled={busy} onClick={() => { setStage("family"); setError(""); setNotice(""); }} />
+          </span>
         ) : <span />}
-        <span className="justify-self-center font-display font-extrabold text-xl text-ink dark:text-white">
+        {/* Next to «Назад» there is no room for the name, and the page says «Bookser Pro» right below. */}
+        {onFree ? <span /> : <span className="justify-self-center font-display font-extrabold text-xl text-ink dark:text-white">
           Book<span className="text-brand-500">ser</span>
-        </span>
+        </span>}
         <div className="justify-self-end">
           <ThemeToggle />
         </div>
@@ -310,21 +310,13 @@ function PlanPicker({
   };
 
   return (
+    <div className="bp-offer" lang={language}>
     <div className="min-h-dvh px-5 py-4 max-w-sm mx-auto flex flex-col">
-      <header className="grid grid-cols-[1fr_auto_1fr] items-center mb-6 gap-2">
-        <div className="justify-self-start">
-          <button
-            className="w-10 h-10 rounded-2xl bg-white/70 dark:bg-white/10 shadow-soft grid place-items-center"
-            disabled={restoring || buying} onClick={onBack}
-            aria-label={c.back}
-          >
-            <ArrowLeft className="w-5 h-5 text-ink dark:text-white" strokeWidth={2.4} />
-          </button>
-        </div>
-        <h1 className="justify-self-center font-display font-extrabold text-lg text-ink dark:text-white">
+      <header className="flex items-center mb-6 gap-4">
+        <Back label={c.back} disabled={restoring || buying} onClick={onBack} />
+        <h1 className="font-display font-extrabold text-xl text-ink dark:text-white">
           {import.meta.env.VITE_IOS_STOREKIT_MONTHLY === "1" ? "Bookser Pro" : c.choose}
         </h1>
-        <span />
       </header>
 
       {!data && !error && <p className="text-center text-ink-faint text-sm mt-10">{c.loading}</p>}
@@ -384,6 +376,7 @@ function PlanPicker({
           )}
         </p>
       </div>
+    </div>
     </div>
   );
 }

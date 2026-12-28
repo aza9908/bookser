@@ -3,7 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { createGaze, pupilOffset } from "../src/shyrak/bookserGaze.ts";
 import { SHYRAK_ASSETS, videoSources, storyProfile, resumePicture, saveSceneData } from "../src/shyrak/assets.ts";
-import { rigPixels, RIG_H, RIG_W } from "../src/shyrak/bookserRig.ts";
+import { rigPixels, RIG_H, RIG_W, LAYER } from "../src/shyrak/bookserRig.ts";
 
 const { forest, intro, introWindow } = SHYRAK_ASSETS;
 const supported = (...codecs) => ({
@@ -53,7 +53,7 @@ test("Retina avatars use one pixel grid for texture choice, body and eyes", () =
     for (const dpr of [1, 1.5, 2, 3, 4]) {
       const pixels = rigPixels(height, dpr);
       assert.equal(pixels.faceWidth % 2, 0);
-      assert.ok(pixels.faceWidth <= RIG_W && pixels.faceHeight <= RIG_H);
+      assert.ok(pixels.faceWidth <= RIG_W * LAYER + 2 && pixels.faceHeight <= RIG_H * LAYER);
       assert.ok(pixels.ratio <= 3);
     }
   }

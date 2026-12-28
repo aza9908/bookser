@@ -28,12 +28,8 @@
 .shyrak-home .sh-scene-media { top: var(--mt); height: calc(100% - var(--mt)); }
 video.sh-scene-media { opacity: 0; transition: opacity .6s cubic-bezier(.4, 0, .2, 1); }
 video.sh-scene-media[data-playing] { opacity: 1; }
-/* Grade the still and moving forest alike. Keep HUD and story scenes untouched.
-   Swap on the first playing frame so two different flame poses never overlap. */
-.shyrak-home .sh-scene[data-recorded] > .sh-scene-media {
-  filter: saturate(1.92) brightness(1.085) contrast(.97);
-  transition: none;
-}
+/* The film is graded already (rig-hd/plate.py, film.py). Swap on the first playing frame. */
+.shyrak-home .sh-scene[data-recorded] > .sh-scene-media { transition: none; }
 /* Match object-fit: cover in the video's actual content box, including when
    browser bars collapse or the day frame takes 3px off each side. Only the
    overlay reads container units, so the scene can keep its responsive height. */
@@ -59,13 +55,14 @@ video.sh-scene-media[data-playing] { opacity: 1; }
   }
 }
 /* Resolve these on the button, where both the dimensions and the media
-   alignment (--vpx from pages.css) are known. Finery shares this 250×310 box. */
+   alignment (--vpx from pages.css) are known. The box is the live Bookser's own (363×434 on the 1470×801
+   film), so his base glows right above the fire. */
 .sh-mascot[data-recorded] {
   --vs: max(calc(var(--scene-w) / 1470), calc((var(--scene-h) - var(--mt)) / 801));
   --vx0: calc((var(--scene-w) - var(--vs) * 1470) * var(--vpx));
   --vy0: calc(var(--mt) + (var(--scene-h) - var(--mt) - var(--vs) * 801) / 2);
-  left: calc(var(--vx0) + var(--vs) * 300); top: calc(var(--vy0) + var(--vs) * 190); bottom: auto;
-  width: calc(var(--vs) * 250); height: calc(var(--vs) * 310); border-radius: 46%;
+  left: calc(var(--vx0) + var(--vs) * 244); top: calc(var(--vy0) + var(--vs) * 133); bottom: auto;
+  width: calc(var(--vs) * 363); height: calc(var(--vs) * 434); border-radius: 46%;
 }
 .sh-scene::after { /* darken the right half so the text reads on any scene */
   content: ""; position: absolute; inset: 0; pointer-events: none;
@@ -82,7 +79,8 @@ video.sh-scene-media[data-playing] { opacity: 1; }
   bottom: calc(var(--u) * 150);
   border-radius: 50%;
 }
-.sh-mascot canvas, .shyrak-sprite { width: 100%; height: 100%; display: block; }
+.sh-mascot canvas { width: 100%; height: 100%; display: block; }
+.sh-mascot > .bookser { position: absolute; inset: 0; margin: auto; }
 
 .sh-campfire {
   position: absolute; z-index: 1; pointer-events: none;
@@ -606,7 +604,7 @@ html[data-shell="shyrak"][data-child]:not(.dark) .sh-grid .add-card-hint { color
 .shyrak-home .sh-reading-glow {
   pointer-events: none;
   position: absolute;
-  inset: -29% -49% -39%;
+  inset: -10% -20% -16%;
   border-radius: 50%;
   background: radial-gradient(ellipse, transparent 18%, rgb(255 190 47 / .18) 26%,
     rgb(255 164 30 / .54) 34%, rgb(255 129 26 / .22) 46%, transparent 70%);

@@ -6,6 +6,7 @@ import { useGuidePreferences } from "@/hooks/useGuidePreferences";
 import type { useLocalAuth } from "@/hooks/useLocalAuth";
 import { WelcomeHeader } from "@/components/WelcomeHeader";
 import { FirstStory } from "@/components/FirstStory";
+import { SCHOOL_OPEN } from "@/lib/classEntry";
 import book from "@/assets/objects/book.webp";
 import satchel from "@/assets/objects/satchel.webp";
 import globe from "@/assets/objects/globe.webp";
@@ -86,12 +87,12 @@ export default function ReadingStart({ auth, replay }: Props) {
   const guestLabel = auth.busy ? c.busy : auth.loading ? c.wait : undefined;
 
   if (step === "home") return <FirstStory language={language} setLanguage={setLanguage} replay={replay}
-    onAccount={() => setStep("start")} onContinue={() => guest("/library")}
+    onAccount={() => setStep(SCHOOL_OPEN ? "start" : "account")} onContinue={() => guest("/library")}
     busy={guestBusy} accountBusy={auth.busy} error={auth.error} />;
 
   return <main className="bs-start" ref={main} lang={language} aria-labelledby="bs-question">
     <div className="bs-wrap">
-      <WelcomeHeader back={() => setStep(root ? "home" : "start")} disabled={auth.busy} />
+      <WelcomeHeader back={() => setStep(root || !SCHOOL_OPEN ? "home" : "start")} disabled={auth.busy} />
       <div className="bs-progress" role="progressbar" aria-label={c.progress} aria-valuemin={0}
         aria-valuenow={root ? 1 : 2} aria-valuemax={2}><span /></div>
       <section className="bs-content" key={step} data-step={step}>

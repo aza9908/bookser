@@ -20,6 +20,7 @@ const stubs = {
   "@/lib/platform": "export const isIOSApp = fixture.ios",
   "@/components/ParentAccess": "export const useParentAccess = () => ({ unlocked: false, captureApproval: () => () => false })",
   "@/shyrak/Bookser": 'export const Bookser = () => "mascot"',
+  "@/path/parts": 'export const Back = () => "back"',
   "@/assets/objects/book.webp": 'export default "/book.webp"',
   "./ParentHome.css": "",
   "@/components/ParentGate": "export const ParentGate = () => null",

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState, type ReactNode } from "react";
 import { BookOpen, Mic, Sparkles, Users, PlayCircle } from "lucide-react";
-import { CLASS_ENTRY } from "@/lib/classEntry";
+import { CLASS_ENTRY, SCHOOL_OPEN } from "@/lib/classEntry";
 import { WelcomeHeader } from "./WelcomeHeader";
 import { useGuidePreferences } from "@/hooks/useGuidePreferences";
 import { BACKGROUND_GRACE_MS } from "@/lib/parentGate";
@@ -84,7 +84,7 @@ export function InternalSession({ replay, onTeacher, children }: { replay: () =>
         <p><BookOpen aria-hidden />{c.limit}</p>
         <p><Mic aria-hidden />{c.audio}</p>
         <p><Sparkles aria-hidden />{c.ai}</p>
-        <p><Users aria-hidden />{c.classroom}</p>
+        {SCHOOL_OPEN && <p><Users aria-hidden />{c.classroom}</p>}
       </div>
       <label className="bs-agree">
         <input type="checkbox" checked={agreed} onChange={event => agree(event.currentTarget.checked)} />{c.agree}

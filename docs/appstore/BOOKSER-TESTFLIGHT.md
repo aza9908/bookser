@@ -1,8 +1,8 @@
 # Bookser для iOS — автоматическая сборка и подпись
 
-[Запуски в GitHub Actions](https://github.com/aza9908/readaloud/actions?query=branch%3Aios-testflight) · [Настройки окружений](https://github.com/aza9908/readaloud/settings/environments) · [TestFlight](https://appstoreconnect.apple.com/apps/6816933115/testflight)
+[Запуски в GitHub Actions](https://github.com/aza9908/bookser/actions?query=branch%3Aios-testflight) · [Настройки окружений](https://github.com/aza9908/bookser/settings/environments) · [TestFlight](https://appstoreconnect.apple.com/apps/6816933115/testflight)
 
-Новая сборка запускается при обновлении ветки `ios-testflight` в `aza9908/readaloud`. Публикация в App Store и отправка на App Review остаются отдельными действиями. Изменения в `main`, теги и запросы на слияние сами по себе этот процесс не запускают.
+Новая сборка запускается при обновлении ветки `ios-testflight` в `aza9908/bookser`. Публикация в App Store и отправка на App Review остаются отдельными действиями. Изменения в `main`, теги и запросы на слияние сами по себе этот процесс не запускают.
 
 ## Как подготовить выпуск
 

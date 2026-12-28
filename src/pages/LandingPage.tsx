@@ -23,6 +23,9 @@ import { AppleAppHint, AppleMark, ProviderButtons, TelegramButton } from "@/comp
 import { useAppleSignIn } from "@/hooks/useAppleSignIn";
 import { LandingHero, LandingMore } from "@/components/LandingHero";
 import { LANDING } from "@/lib/landingCopy";
+import { shyrakShell } from "@/lib/shell";
+import { SignIn } from "@/path/SignIn";
+import Front from "@/path/Front";
 
 const labels = {
   ru: {
@@ -59,16 +62,21 @@ const labels = {
 
 type LandingProps = { auth: ReturnType<typeof useAuth>; replay: () => void };
 
+/** The front door. The iPhone app opens with a first story; the site tells about Bookser and one button leads to the
+ *  sign-in screen (/start); everywhere else in an app the sign-in screen is the front door itself. */
 export default function LandingPage(props: LandingProps) {
+  const [path, navigate] = useLocation();
   // Do not capture shared books, transferred accounts, sign-in redirects or the web landing page.
   if (isIOSApp && import.meta.env.VITE_IOS_STOREKIT_MONTHLY === "1" &&
       "families" in props.auth && isFrontDoor(window.location)) {
     return <ReadingStart auth={props.auth} replay={props.replay} />;
   }
-  return <AccountLanding {...props} />;
+  if (!shyrakShell) return <ClassicLanding {...props} />;
+  if (isNativeApp || path === "/start") return <SignIn auth={props.auth} onBack={isNativeApp ? props.replay : () => navigate("/")} onGuest={() => void props.auth.loginAsGuest()} />;
+  return <Front replay={props.replay} />;
 }
 
-function AccountLanding({ auth, replay }: LandingProps) {
+function ClassicLanding({ auth, replay }: LandingProps) {
   const { login, loginAsGuest, error } = auth;
   const [, navigate] = useLocation();
   const monthly = isIOSApp && import.meta.env.VITE_IOS_STOREKIT_MONTHLY === "1";

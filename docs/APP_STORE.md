@@ -75,7 +75,7 @@
 Нужен Mac с Xcode 16.3 или новее (трейты Swift Package Manager, которые отключают Facebook SDK у плагина входа, требуют Swift 6.1) и Node 20+.
 
 ```bash
-git clone https://github.com/aza9908/readaloud.git && cd readaloud
+git clone https://github.com/aza9908/bookser.git && cd bookser
 npm ci
 npm run ios:check-release     # проверяет ключи и ссылки в .env.production, ничего не печатает
 npm run ios                   # tsc, vite build, cap sync ios, затем открывает Xcode
@@ -100,7 +100,7 @@ npm run ios                   # tsc, vite build, cap sync ios, затем отк
 Xcode Cloud собирает в облаке Apple, Mac не нужен. Настраивается из App Store Connect (25 часов в месяц бесплатно в составе программы разработчика).
 
 1. App Store Connect → Apps → Bookser → вкладка **Xcode Cloud** → Get Started.
-2. Подключить GitHub: авторизовать Xcode Cloud в репозитории `aza9908/readaloud` (права на чтение; делает владелец репозитория).
+2. Подключить GitHub: авторизовать Xcode Cloud в репозитории `aza9908/bookser` (права на чтение; делает владелец репозитория).
 3. Workflow: Product `App`, Scheme `App`, Start Condition: Branch Changes → ветка релиза (`release/bookser-kazakh-speech` или `main`), Actions: **Archive** iOS с Deployment Preparation **TestFlight and App Store**. Post-Actions: **TestFlight Internal Testing** → группа внутренних тестировщиков. Environment: Xcode последней стабильной версии, macOS последней.
 4. Скрипт `ios/App/ci_scripts/ci_post_clone.sh` Xcode Cloud находит сам по пути `ci_scripts` рядом с проектом (`ios/App/App.xcodeproj`). Он ставит Node 20 (Homebrew, иначе архив с nodejs.org), делает `npm ci` и `npm run ios:sync` (tsc, vite build, `cap sync ios`), то есть то же, что `npm run ios` на Mac. Если секрета `IOS_GOOGLE_SERVICE_INFO_PLIST_B64` в окружении workflow нет, скрипт предупредит в логе, сборка продолжится. Документация Apple: https://developer.apple.com/documentation/xcode/writing-custom-build-scripts
 5. Переменные окружения workflow нужны только для нестандартных значений (`BOOKSER_NODE_VERSION`, `VITE_PILOT_FREE_UNTIL`, `VITE_SUBSCRIPTION_PRICE_KZT`). Ключи Firebase и RevenueCat публичные и лежат в `.env.production`, секретов в сборке нет.

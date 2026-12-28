@@ -570,6 +570,16 @@ export async function completeSession(
   });
 }
 
+/** Retelling and questions after a finished tale: kept with its session for the parent's report. No coins. */
+export async function saveSessionReview(uid: string, pid: string, sessionId: string,
+  review: { quiz?: ReadingSession["quiz"]; retell?: { score: number; missed: string[] } }): Promise<void> {
+  await updateDoc(doc(sessionsCol(uid, pid), sessionId), {
+    ...(review.quiz ? { quiz: review.quiz, quizDay: localDay() } : {}),
+    ...(review.retell ? { retell: { score: review.retell.score, missed: review.retell.missed.map(point => maskProfanity(point).slice(0, 120)).slice(0, 3) } } : {}),
+    updatedAt: Date.now(),
+  });
+}
+
 export async function getSessions(
   uid: string,
   pid: string,
@@ -673,6 +683,11 @@ export async function purchaseAvatar(
   } catch {
     return { ok: false, reason: "error" };
   }
+}
+
+/** A parent corrects the name or the age; the coins, the books and the progress stay as they are. */
+export async function updateReader(uid: string, profileId: string, patch: Partial<Pick<ChildProfile, "name" | "age">>): Promise<void> {
+  await updateDoc(doc(db, "users", uid, "profiles", profileId), patch);
 }
 
 /** Смена внешнего вида на уже открытого персонажа (или эмодзи). */

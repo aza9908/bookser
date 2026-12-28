@@ -1,6 +1,6 @@
 // Helper for the browser suites: passes the parent gate wherever the flow shows it.
-// A new family creates the code twice and picks a recovery question; an existing code
-// is typed once and may be followed by the optional question. The Face ID offer only
+// The campfire shell shows the digits, so a new code is typed once; the classic sheet asks for it twice. Only a family
+// without an account picks a recovery question (a signed-in parent signs in again); an existing code is typed once. The Face ID offer only
 // appears where the browser has a platform authenticator, so it is declined if shown.
 export const PARENT_CODE = "2580";
 export const PARENT_ANSWER = "Астана";
@@ -19,12 +19,13 @@ export async function passParentGate(page, after, { code = PARENT_CODE, answer =
   await create.or(enter).first().waitFor();
   const creating = await create.isVisible();
   await typeCode(page, code);
-  if (creating) {
-    await page.getByRole("heading", exact("Повторите код")).waitFor();
-    await typeCode(page, code);
-  }
   const question = page.getByRole("heading", exact("Если забудете код"));
   const face = page.getByRole("heading", exact("Открывать по Face ID?"));
+  if (creating) {
+    const repeat = page.getByRole("heading", exact("Повторите код"));
+    await repeat.or(question).or(face).or(after).first().waitFor();
+    if (await repeat.isVisible()) await typeCode(page, code);
+  }
   await question.or(face).or(after).first().waitFor();
   if (await question.isVisible()) {
     await page.getByRole("button", exact("Город, где вы родились")).click();

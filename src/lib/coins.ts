@@ -134,6 +134,32 @@ export function awardForVerifiedWords(indices: number[], paid: number[], earnedT
   return { coins, credited: fresh.slice(0, Math.ceil(coins / value)), paid: [...paid, ...fresh] };
 }
 
+/** Что профиль уже получил за книгу и за сегодня: ровно то, что читает awardPage. */
+export interface PaidRecord {
+  age?: number;
+  pagesAwarded?: Record<string, number>;
+  paidReadingWords?: Record<string, Record<string, number[]>>;
+  coinsToday?: number;
+  coinsTodayDay?: string;
+}
+
+/**
+ * Награда за страницу, посчитанная на устройстве ДО ответа сервера, чтобы монеты летели в тот же
+ * миг, когда узнано последнее слово. Это только прогноз для экрана: монеты по-прежнему начисляет
+ * одна транзакция awardPage, а ReadingPage потом сверяет счётчик с её ответом.
+ * `visit`: что уже оплачено на этой странице и заработано за этот визит (профиль загружен раньше).
+ */
+export function predictPageAward(
+  profile: PaidRecord, bookId: string, page: number, verified: number[], today: string,
+  visit: { paid?: number[]; earned?: number } = {},
+): { coins: number; credited: number[] } {
+  if (page <= (profile.pagesAwarded?.[bookId] ?? -1)) return { coins: 0, credited: [] };
+  const paid = [...(profile.paidReadingWords?.[bookId]?.[page] ?? []), ...(visit.paid ?? [])];
+  const earned = (profile.coinsTodayDay === today ? profile.coinsToday ?? 0 : 0) + (visit.earned ?? 0);
+  const { coins, credited } = awardForVerifiedWords(verified, paid, earned, readerWordValue(profile.age));
+  return { coins, credited };
+}
+
 // ───────────────────── Награда за страницу ─────────────────────
 
 export interface PageAwardInput {
