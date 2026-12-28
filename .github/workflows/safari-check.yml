@@ -1,0 +1,42 @@
+# Bookser in Safari's engine: iPhone, iPad and Mac. Push the commit to check to check/safari.
+name: Safari check
+on:
+  push:
+    branches: [check/safari]
+permissions:
+  contents: read
+jobs:
+  webkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-rus tesseract-ocr-kaz
+      - run: npx playwright-core install --with-deps webkit
+      - name: Build
+        run: npx vite build
+        env:
+          VITE_BOOKSER_LOCAL_DATA: "1"
+          VITE_KAZAKH_ASR: "1"
+          VITE_TELEGRAM_BOT_ID: "1"
+          VITE_APPLE_WEB_SIGNIN: "1"
+      - name: A book from a PDF and an online game
+        if: always()
+        run: mkdir -p shots && SHOTS=shots timeout 420 node test/pdfArena.browser.mjs webkit
+      - name: Own books and own tale
+        if: always()
+        run: timeout 300 node test/ownBooks.browser.mjs webkit && timeout 300 node test/ownTale.browser.mjs webkit
+      - name: The whole path of a parent and a child
+        if: always()
+        run: ENGINE=webkit SHOTS=shots ONLY=parent,return,guest SIZES=390x844 timeout 600 node test/clearPath.browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: safari-screens
+          path: shots/
+          retention-days: 3

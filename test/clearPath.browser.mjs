@@ -2,7 +2,7 @@
 // the first phrase, a tale read aloud, coins at the end of every page, the walk through the menu, books, rewards, the parents' page.
 // Then the ways that go wrong: a guest who wants to keep the coins, a forgotten code, a second child, signing out.
 // Run after the local-data build: VITE_BOOKSER_LOCAL_DATA=1 VITE_TELEGRAM_BOT_ID=1 npx vite build && node test/clearPath.browser.mjs
-// SHOTS=/dir keeps a picture of every step, SIZES=390x844,820x1180 picks the screens.
+// SHOTS=/dir keeps a picture of every step, SIZES=390x844,820x1180 picks the screens, ENGINE=webkit walks it in Safari's engine.
 import assert from "node:assert/strict";
 import { start, base } from "./fixtures/localApp.mjs";
 
@@ -10,7 +10,7 @@ const CODE = "2580";
 const plain = text => text.replace(/[.,!?«»:;…—]/g, " ").replace(/\s+/g, " ").trim();
 const only = process.env.ONLY?.split(",");
 const sizes = (process.env.SIZES || "390x844").split(",").map(size => size.split("x").map(Number));
-const app = await start();
+const app = await start({ engine: process.env.ENGINE ?? "chromium" });
 let failed = 0;
 
 async function family(size, telegramId, run, name) {
@@ -83,7 +83,7 @@ async function family(size, telegramId, run, name) {
   };
   try {
     await run(h);
-    const real = errors.filter(e => !/ERR_|403|404|503|Failed to load/.test(e));
+    const real = errors.filter(e => !/ERR_|403|404|503|Failed to load|Refused to display|access control|WebSocket/.test(e)); // a test address, no live services
     assert.deepEqual(real, [], "no errors on the page");
     console.log(`✓ ${name} ${width}×${height}`);
   } catch (error) {
@@ -177,7 +177,7 @@ for (const [i, size] of sizes.entries()) {
     await page.locator("[aria-controls=wy-fold-account]").click(); await page.locator(".wy-account .wy-plain").first().click(); await see("#wy-name"); assert.equal(await page.locator("#wy-name").inputValue(), "Дана");
     await page.locator(".wy-ages button", { hasText: "8" }).first().click(); await page.locator(".wy-gold").click(); await see(".wy-week small", "8 лет");
     if (await page.locator("[aria-controls=wy-fold-account]").getAttribute("aria-expanded") !== "true") await page.locator("[aria-controls=wy-fold-account]").click();
-    await page.locator(".wy-account .wy-plain").nth(1).click(); await see(".wy-keys"); await h.code("4321"); await see(".wy-kids"); await shot("new-code");
+    await page.locator(".wy-account .wy-plain", { hasText: "Сменить код" }).click(); await see(".wy-keys"); await h.code("4321"); await see(".wy-kids"); await shot("new-code");
     // Forgotten: sign in once more and make a new one.
     await page.locator(".wy-back").click(); await see("#wy-who"); await page.locator(".wy-quiet").nth(1).click(); await see(".wy-gate"); await h.code(CODE, ".wy-gate"); await see(".wy-gate .wy-error");
     await page.locator(".wy-gate .wy-link", { hasText: "Забыли код?" }).click(); await see(".wy-gate .wy-gold"); await shot("forgot");

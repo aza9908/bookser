@@ -33,6 +33,9 @@ interface Utterance {
   answered?: number;
   /** The closing look is on its way; it is taken again only if that request fails (`release`). */
   finalTaken?: boolean;
+  /** The words after the credited ones in the newest answer, and since when (seconds of audio) they are the same. */
+  tail?: string;
+  tailSince?: number;
   cut?: number;
   reading: CtcReading;
   retry: boolean;
@@ -120,6 +123,8 @@ export class ReadingAudio {
     contextAfterKazakh: 99,
     trailKeep: 11,     // 20 ms frames of trailing quiet kept in a look (the rest is not sent)
     pageEndPause: 0.24, // quiet that closes the phrase once the page's last word was heard; 0 = off (waitForPause, 0.4-0.72 s)
+    pageEndNoise: 0.6,  // the same in a room that is never quiet: seconds without a new word after it; 0 = off (the page never ended there)
+    pageEndMissed: 1.2, // ...and when the last word was heard as something else, over answers this far apart: asked again, as after a pause
     pauseFinish: 1,    // 1: a pause probe whose every tail word agrees closes the phrase at once
     lostTail: 1,       // 1: words heard after a lost boundary still move the focus (display only); 0 = the release rule
   };
@@ -165,11 +170,21 @@ export class ReadingAudio {
     return item.retry ||= !!this.retrying?.();
   }
 
-  /** True once the page's last word has been heard in full (ReadingFocus.heardToEnd, never credit). */
-  pageEnding?: () => boolean;
+  /** True once the page's last word has been heard in full (ReadingFocus.heardToEnd, never credit); with `near`, once only
+   *  the last two words of the page are left. */
+  pageEnding?: (near?: boolean) => boolean;
   private atPageEnd(item: Utterance) {
     const pause = ReadingAudio.tuning.pageEndPause;
     return pause > 0 && item.quiet >= this.rate * pause && item.voiced >= this.rate * 0.2 && !!this.pageEnding?.();
+  }
+  /** A television, a fan, other children: every frame is louder than the pause detector allows, no pause ever comes, and the
+   *  page's last word waited for ever. There the end of the page is told by time: the same last words, nothing new after them. */
+  private pastPageEnd(item: Utterance) {
+    const { pageEndNoise, pageEndMissed } = ReadingAudio.tuning;
+    if (!pageEndNoise || !item.tail || item.tailSince === undefined) return false;
+    // A slow answer is not silence: a word heard wrong counts only once newer answers still say the same.
+    return (item.offset + item.length) / this.rate - item.tailSince >= pageEndNoise &&
+      !!this.pageEnding?.((item.answered ?? 0) - item.tailSince >= pageEndMissed);
   }
 
   constructor(private rate: number, private retrying?: () => boolean, private adaptive = false, private language?: string) {
@@ -313,7 +328,7 @@ export class ReadingAudio {
       item.voiced >= this.rate * 2 && item.length >= this.rate * 2.8;
     // The page's last word has been heard and no word follows it on this page: close the phrase at the
     // pause probe instead of waiting out a pause between words. The audio sent is the same (`trailKeep`).
-    const pageEnd = !retry && this.atPageEnd(item);
+    const pageEnd = (!retry && this.atPageEnd(item)) || this.pastPageEnd(item);
     const quietEnd = pageEnd || item.quiet >= this.rate * (retry || sentenceBreak ? 0.34 : this.pace.waitForPause);
     const atLimit = item.length >= this.rate * MAX_WINDOW_SECONDS;
     const paused = item.quiet >= this.rate * FINAL_PAUSE_SECONDS;
@@ -519,6 +534,8 @@ export class ReadingAudio {
       stableTail: update.stableTail,
       responseSeconds: update.lostBoundary ? undefined : seconds,
     } : undefined);
+    const tail = update.tail?.join(" ") ?? "";
+    if (tail !== item.tail) { item.tail = tail; item.tailSince = end; }
     if (!accepted) return;
     item.reading.closed = update.verified!;
     if (item.closed || update.cut === undefined) return;
