@@ -12,7 +12,7 @@ import { strToU8, zipSync } from "fflate";
 import { chromium, webkit, devices } from "playwright-core";
 import { preview } from "vite";
 import { createApp } from "../server/app.mjs";
-import { webBooks } from "../server/webBooks.mjs";
+import { webBooks } from "./fixtures/webBooks.mjs";
 import { createStore, openDatabase, RequestError } from "../server/store.mjs";
 import { passParentGate, PARENT_CODE } from "./parentCode.browser.mjs";
 

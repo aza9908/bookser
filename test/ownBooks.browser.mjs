@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { chromium, webkit, devices } from "playwright-core";
 import { preview } from "vite";
 import { createApp } from "../server/app.mjs";
-import { webBooks } from "../server/webBooks.mjs";
+import { webBooks } from "./fixtures/webBooks.mjs";
 import { passParentGate, PARENT_CODE } from "./parentCode.browser.mjs";
 import { createHash } from "node:crypto";
 import { createStore, openDatabase, RequestError } from "../server/store.mjs";

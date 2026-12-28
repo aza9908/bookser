@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { chromium, webkit } from "playwright-core";
 import { preview } from "vite";
 import { createApp } from "../../server/app.mjs";
-import { webBooks } from "../../server/webBooks.mjs";
+import { webBooks } from "./webBooks.mjs";
 import { createStore, openDatabase, RequestError } from "../../server/store.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
