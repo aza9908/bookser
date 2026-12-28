@@ -21,7 +21,7 @@ html[data-shell="shyrak"] main.mode-shell.sh-mode-shell {
 html[data-shell="shyrak"] main.mode-shell.sh-mode-shell > :not(.sh-mode-scene) { position: relative; z-index: 1; min-width: 0; }
 
 /* Head: back, the mode and the title, A− / A+ — one row on the page colour. */
-html[data-shell="shyrak"] main.mode-shell.sh-mode-shell .mode-top { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 12px;
+html[data-shell="shyrak"] main.mode-shell.sh-mode-shell .mode-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
   background: none; border: 0; box-shadow: none; padding: 0; margin: 0; }
 html[data-shell="shyrak"] main.mode-shell.sh-mode-shell .mode-title { min-width: 0; }
 html[data-shell="shyrak"] main.mode-shell.sh-mode-shell .mode-kicker { margin: 0; color: var(--sh-grey); font: 800 13px/1.2 var(--sh-ui); letter-spacing: .06em; text-transform: uppercase; }
@@ -89,7 +89,7 @@ html[data-shell="shyrak"] main.mode-shell.sh-mode-shell .mode-done { align-self:
 /* A phone on its side: a narrower picture, a one-line title, smaller round buttons, so the text has the room. */
 @media (orientation: landscape) and (max-height: 500px) {
   html[data-shell="shyrak"] main.mode-shell.sh-mode-shell { --mode-scene: 46vw; gap: 10px; }
-  html[data-shell="shyrak"] main.mode-shell.sh-mode-shell .mode-top { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; }
+  html[data-shell="shyrak"] main.mode-shell.sh-mode-shell .mode-top { gap: 8px; }
   html[data-shell="shyrak"] main.mode-shell.sh-mode-shell .round-control { width: 44px; height: 44px; }
   html[data-shell="shyrak"] main.mode-shell.sh-mode-shell .mode-kicker { font-size: 11px; }
   html[data-shell="shyrak"] main.mode-shell.sh-mode-shell .mode-title h1 { font-size: 16px; overflow-wrap: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -99,4 +99,15 @@ html[data-shell="shyrak"] main.mode-shell.sh-mode-shell .mode-done { align-self:
 
 @media (orientation: portrait) and (max-height: 700px) {
   .sh-mode-scene { height: 25svh; }
+}
+
+/* «Назад» leaves the book, so the page turns are arrows on every screen: two buttons never say the same word. */
+html[data-shell="shyrak"] main.mode-shell.sh-mode-shell .mode-controls > :is(.mode-prev, .mode-next.btn-ghost) { width: 56px; padding: 0; }
+html[data-shell="shyrak"] main.mode-shell.sh-mode-shell .mode-controls > :is(.mode-prev, .mode-next.btn-ghost) .mode-turn-label {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 559px) and (orientation: portrait) {
+  html[data-shell="shyrak"] main.mode-shell.sh-mode-shell .mode-top { grid-template-columns: 1fr auto; grid-template-areas: "back size" "title title"; row-gap: 12px; }
+  html[data-shell="shyrak"] main.mode-shell.sh-mode-shell .mode-top > .wy-back { grid-area: back; justify-self: start; }
+  html[data-shell="shyrak"] main.mode-shell.sh-mode-shell .mode-title { grid-area: title; text-align: center; }
+  html[data-shell="shyrak"] main.mode-shell.sh-mode-shell .mode-size { grid-area: size; }
 }

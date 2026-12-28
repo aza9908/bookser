@@ -61,7 +61,9 @@ export async function start({ books, withOlderReader = false, engine = "chromium
   const app = createApp({ file, origin: base, verifyIdentity: async (token, googleOnly) => {
     if (token === "fixture-guest" && !googleOnly) return { uid, isAnonymous: true };
     throw new RequestError(401, "unauthenticated");
-  } });
+  },
+  // «Войти через Telegram» without Telegram: the widget below answers at once, the id names the family.
+  verifyTelegram: data => ({ uid: "telegram-" + String(data?.id).replace(/\D/g, ""), isAnonymous: false }) });
   app.listen(0, "127.0.0.1");
   await once(app, "listening");
   const vite = await preview({ logLevel: "error", build: { outDir: process.env.UX_DIST || "dist" }, preview: { port, strictPort: true, host: "127.0.0.1",
@@ -69,7 +71,7 @@ export async function start({ books, withOlderReader = false, engine = "chromium
   const browser = engine === "webkit" ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CHROME || undefined,
     args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"] });
   const sample = await readFile(join(here, "../../src/assets/guide/ru-praise.mp3"));
-  async function open({ width = 390, height = 844, dark = false, reducedMotion = "reduce", prefs, touch = true, scale = 2, video } = {}) {
+  async function open({ width = 390, height = 844, dark = false, reducedMotion = "reduce", prefs, touch = true, scale = 2, video, signedOut = false, telegramId = 777 } = {}) {
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, isMobile: touch, hasTouch: touch,
       ...(video ? { recordVideo: { dir: video, size: { width, height } } } : {}),
       locale: "ru-RU", colorScheme: dark ? "dark" : "light", reducedMotion,
@@ -81,8 +83,12 @@ export async function start({ books, withOlderReader = false, engine = "chromium
       localStorage.setItem("theme", dark ? "dark" : "light");
     }, { prefs, dark });
     const post = (route, data) => context.request.post(base + "/api/bookser/" + route, { headers: { Origin: base }, data });
-    const login = await post("auth/exchange", { token: "fixture-guest" });
-    if (login.status() !== 200) throw new Error("login " + login.status());
+    if (!signedOut) {
+      const login = await post("auth/exchange", { token: "fixture-guest" });
+      if (login.status() !== 200) throw new Error("login " + login.status());
+    }
+    await context.route("https://telegram.org/js/telegram-widget.js**", route => route.fulfill({ contentType: "text/javascript",
+      body: `window.Telegram={Login:{auth:(options,done)=>setTimeout(()=>done({id:${telegramId},first_name:"Parent",auth_date:1,hash:"fixture"}),60)}};` }));
     const speech = { transcript: "", narrated: [], windows: 0, speakDelay: 0 };
     const headers = { "Access-Control-Allow-Origin": base, "Access-Control-Allow-Headers": "authorization,content-type", "Access-Control-Allow-Methods": "POST, OPTIONS",
       "Access-Control-Allow-Credentials": "true" };

@@ -1,6 +1,8 @@
 import { useLocation } from "wouter";
 import { useState } from "react";
-import { CLASS_ENTRY } from "@/lib/classEntry";
+import { CLASS_ENTRY, SCHOOL_OPEN } from "@/lib/classEntry";
+import { shyrakShell } from "@/lib/shell";
+import { Back } from "@/path/parts";
 import { LOCAL_DATA } from "@/lib/localData";
 import { useAuth } from "@/hooks/useAuth";
 import type { ChildProfile, Language } from "@/lib/types";
@@ -31,11 +33,11 @@ export default function FreeShelf({ profileId, profile, school = false }: { prof
   return <div className="world-shell free-shelf">
     <header className="world-bar">
       <div className="bar-actions">
-        <button className="round-control" aria-label={school ? CLASS_ENTRY[language].room : c.profiles}
+        {shyrakShell ? <Back onClick={() => navigate(school ? "/classroom" + reader : "/profiles")} /> : <><button className="round-control" aria-label={school ? CLASS_ENTRY[language].room : c.profiles}
           onClick={() => navigate(school ? "/classroom" + reader : "/profiles")}>
           <ChevronLeft aria-hidden="true" />
         </button>
-        <BookserWordmark />
+        <BookserWordmark /></>}
       </div>
       <div className="bar-actions"><GuideSettingsButton /><ThemeToggle /></div>
     </header>
@@ -46,7 +48,7 @@ export default function FreeShelf({ profileId, profile, school = false }: { prof
           className={filter === option.value ? "world-primary" : "world-secondary"} onClick={() => setFilter(option.value)}>
           {option.label}
         </button>)}
-      </div> : LOCAL_DATA && user && <button className="world-secondary mb-4"
+      </div> : SCHOOL_OPEN && LOCAL_DATA && user && <button className="world-secondary mb-4"
         onClick={() => navigate(user.isAnonymous ? (reader ? "/classroom" + reader : "/profiles?class=1") : "/classroom")}>
         {user.isAnonymous ? CLASS_ENTRY[language].room : CLASS_ENTRY[language].teacher} <ChevronRight size={18} aria-hidden="true" />
       </button>}

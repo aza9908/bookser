@@ -379,6 +379,8 @@ test("fallback account landing retains intro and provider order for deep links a
       "@/components/GuidePreferences": { GuideSettingsButton:blank, useGuidePreferences: () => ({ language }) },
       "@/components/ReadingWorld": { BookserWordmark:blank }, "@/components/ThemeToggle": { ThemeToggle:blank },
       "@/components/ShyraqAvatar": { ShyraqAvatar:blank },
+      // The classic shell keeps this welcome; the campfire shell's front page and sign-in are src/path (clearPath.browser.mjs).
+      wouter: { useLocation: () => ["/", () => {}] }, "@/lib/shell": { shyrakShell:false }, "@/path/SignIn": { SignIn:blank }, "@/path/Front": { default:blank },
     };
     function load(code) {
       const module = { exports:{} };

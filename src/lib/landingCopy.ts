@@ -10,7 +10,7 @@ export const LANDING: Record<Language, {
   ru: {
     tag: "Для детей 6–14 лет",
     title: "Bookser помогает детям полюбить чтение",
-    lead: "Ребёнок читает вслух, Bookser слушает и подсвечивает слова. За каждую новую страницу монеты, герои и награды, поэтому к книге хочется вернуться. Это игра, после которой остаётся польза.",
+    lead: "Ребёнок читает вслух, Bookser слушает и подсвечивает слова. За каждую сказку монеты, герои и награды, поэтому к книге хочется вернуться. Это игра, после которой остаётся польза.",
     cta: "Попробовать бесплатно", store: "App Store", storeSoon: "Скоро",
     chips: ["Читает вслух вместе с ребёнком", "Три языка", "Отчёт для родителей"],
     phone: "Открыть пример чтения с Bookser",
@@ -22,7 +22,7 @@ export const LANDING: Record<Language, {
     features: [
       { art: "book", title: "Читаем вслух вместе", text: "Bookser слушает и подсвечивает каждое прочитанное слово. Трудные слова можно разобрать по слогам." },
       { art: "globe", title: "Три языка", text: "Книги и подсказки Bookser на русском, казахском и английском." },
-      { art: "coins", title: "Чтение как игра", text: "Монеты за каждую новую страницу, герои в коллекции и призы, о которых договорились с родителями. Ребёнку хочется читать дальше." },
+      { art: "coins", title: "Чтение как игра", text: "Монеты за каждую сказку, герои в коллекции и призы, о которых договорились с родителями. Ребёнку хочется читать дальше." },
       { art: "pace", title: "Отчёт для родителей", text: "Минуты, книги, скорость и слова, на которых ребёнок запнулся. Открывается по родительскому коду." },
     ],
     faqTitle: "Вопросы родителей",
@@ -38,7 +38,7 @@ export const LANDING: Record<Language, {
   kk: {
     tag: "6–14 жастағы балаларға",
     title: "Bookser балаға кітап оқуды ұнатуға көмектеседі",
-    lead: "Бала дауыстап оқиды, Bookser тыңдап, сөздерді жарқыратады. Әр жаңа бет үшін монета, кейіпкер мен сыйлық бар, сондықтан кітапқа қайта оралғың келеді. Бұл ойын, бірақ одан пайда көп.",
+    lead: "Бала дауыстап оқиды, Bookser тыңдап, сөздерді жарқыратады. Әр ертегі үшін монета, кейіпкер мен сыйлық бар, сондықтан кітапқа қайта оралғың келеді. Бұл ойын, бірақ одан пайда көп.",
     cta: "Тегін байқап көру", store: "App Store", storeSoon: "Жақында",
     chips: ["Баламен бірге дауыстап оқиды", "Үш тіл", "Ата-анаға есеп"],
     phone: "Bookser-мен бірге оқу үлгісін ашу",
@@ -50,7 +50,7 @@ export const LANDING: Record<Language, {
     features: [
       { art: "book", title: "Бірге дауыстап оқимыз", text: "Bookser тыңдап, оқылған әр сөзді жарқыратады. Қиын сөздерді буынға бөліп үйренуге болады." },
       { art: "globe", title: "Үш тіл", text: "Кітаптар мен Bookser-дің кеңестері қазақ, орыс және ағылшын тілдерінде." },
-      { art: "coins", title: "Ойын сияқты оқу", text: "Әр жаңа бет үшін монета, жинақтағы кейіпкерлер және ата-анамен келісілген сыйлықтар. Бала әрі қарай оқығысы келеді." },
+      { art: "coins", title: "Ойын сияқты оқу", text: "Әр ертегі үшін монета, жинақтағы кейіпкерлер және ата-анамен келісілген сыйлықтар. Бала әрі қарай оқығысы келеді." },
       { art: "pace", title: "Ата-анаға есеп", text: "Минуттар, кітаптар, жылдамдық және бала мүдірген сөздер. Ата-ана кодымен ашылады." },
     ],
     faqTitle: "Ата-аналардың сұрақтары",
@@ -66,7 +66,7 @@ export const LANDING: Record<Language, {
   en: {
     tag: "For children aged 6–14",
     title: "Bookser helps children fall in love with reading",
-    lead: "Your child reads aloud while Bookser listens and lights up each word. Coins, heroes and rewards for every new page keep them coming back to books. It feels like a game, and it is time well spent.",
+    lead: "Your child reads aloud while Bookser listens and lights up each word. Coins, heroes and rewards for every story keep them coming back to books. It feels like a game, and it is time well spent.",
     cta: "Try it free", store: "App Store", storeSoon: "Coming soon",
     chips: ["Reads aloud with your child", "Three languages", "Reports for parents"],
     phone: "Open the reading sample with Bookser",
@@ -78,7 +78,7 @@ export const LANDING: Record<Language, {
     features: [
       { art: "book", title: "Reading aloud together", text: "Bookser listens and lights up every word that is read. Tricky words can be practised syllable by syllable." },
       { art: "globe", title: "Three languages", text: "Books and tips from Bookser are available in Russian, Kazakh and English." },
-      { art: "coins", title: "Reading as a game", text: "Coins for every new page, heroes to collect and prizes agreed with parents. Your child wants to read on." },
+      { art: "coins", title: "Reading as a game", text: "Coins for every story, heroes to collect and prizes agreed with parents. Your child wants to read on." },
       { art: "pace", title: "Reports for parents", text: "Minutes, books, pace and the words your child stumbled on. Opens with the parent code." },
     ],
     faqTitle: "Questions from parents",

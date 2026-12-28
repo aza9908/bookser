@@ -1,27 +1,23 @@
 /** The book scrolls between the toolbar and the reading controls. All commands,
  * guide feedback and credit still come from ReadingPage, as in the classic reader. */
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Ellipsis, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, Ellipsis, Square, Volume2, X } from "lucide-react";
 import "./shyrak.css";
 import "./reader.css";
 import "./art.css";
-import { useAuth } from "@/hooks/useAuth";
 import { useGuidePreferences } from "@/components/GuidePreferences";
-import { getSessions } from "@/lib/firestore";
-import { dailyGoalMinutes, dayKey, liveStreak, readToday } from "@/lib/childHome";
-import { dayCount } from "@/lib/childCopy";
 import { ReaderMore } from "./ReaderMore";
 import { revealWord } from "@/lib/readerViewport";
 import { useDarkAppearance, setDarkAppearance } from "@/components/ThemeToggle";
 import "./light.css";
 import type { ReaderCopy } from "@/lib/readerCopy";
-import type { Book, ChildProfile, Language, ReadingSession } from "@/lib/types";
+import type { Book, ChildProfile, Language } from "@/lib/types";
 import { SHYRAK_COPY } from "./copy";
-import { levelFor, xpFor } from "./progress";
 import { SHYRAK_ASSETS } from "./assets";
-import { CoinMedallion, MarketButton, FlameIcon, Hourglass, LevelBadge, QuestScroll, RoundButton } from "./ui";
-
-const QuestModal = lazy(() => import("./QuestModal"));
+import { CoinMedallion, FlameIcon } from "./ui";
+import { Back } from "@/path/parts";
+import { PATH_COPY } from "@/path/copy";
+import "@/path/reader.css";
 
 export interface ReaderEls {
   mission: ReactNode; surface: ReactNode; gloss: ReactNode; scene: ReactNode; guide: ReactNode;
@@ -34,19 +30,16 @@ export interface ShyrakReaderProps {
   finished: boolean; listening: boolean; starting: boolean;
   ui: ReaderCopy; guideLanguage: Language;
   fontSize: number; adjustType: (delta: number) => void;
-  back: () => void; toMarket?: () => void; talk?: () => void; prev: () => void; next: () => void; pageReady: boolean;
+  back: () => void; talk?: () => void; listen?: () => void; stopListening: () => void; narrating: boolean; restart?: () => void; prev: () => void; next: () => void; pageReady: boolean;
   showSource?: () => void;
   readingLight?: number;
 }
 
 export function ShyrakReaderLayout(p: ShyrakReaderProps) {
-  const { user } = useAuth();
   const prefs = useGuidePreferences();
   const dark = useDarkAppearance();
   const c = SHYRAK_COPY[p.guideLanguage] ?? SHYRAK_COPY.ru;
   const [more, setMore] = useState(false);
-  const [quest, setQuest] = useState(false);
-  const [sessions, setSessions] = useState<ReadingSession[] | null>(null);
   const moreRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
@@ -85,12 +78,6 @@ export function ShyrakReaderLayout(p: ShyrakReaderProps) {
       window.removeEventListener("resize", fit);
     };
   }, [p.book.id, p.page, p.finished, p.fontSize]);
-  useEffect(() => {
-    if (!user) return;
-    let alive = true;
-    void getSessions(user.uid, p.profile.id).then(rows => { if (alive) setSessions(rows); }).catch(() => { if (alive) setSessions([]); });
-    return () => { alive = false; };
-  }, [user, p.profile.id]);
   const closeMore = () => {
     setMore(false);
     toggleRef.current?.focus({ preventScroll: true });
@@ -115,11 +102,6 @@ export function ShyrakReaderLayout(p: ShyrakReaderProps) {
     };
   }, [more]);
 
-  const now = new Date();
-  const today = sessions ? readToday(sessions, dayKey(now)).minutes : 0;
-  const goal = dailyGoalMinutes(p.profile.age);
-  const streak = liveStreak(p.profile, now);
-  const level = levelFor(xpFor(p.profile));
   const last = p.page === p.book.pages.length - 1;
 
   const light = Math.max(0, Math.min(1, p.readingLight ?? 0));
@@ -127,21 +109,12 @@ export function ShyrakReaderLayout(p: ShyrakReaderProps) {
   const nextLabel = last ? p.ui.finish : p.pageReady ? p.ui.next : p.ui.unchecked;
   return <div className="sh-reader-frame" data-starting={p.starting || undefined}>
     <header className="sh-hud sh-reader-hud" lang={p.guideLanguage}>
-      <span className="sh-back"><RoundButton icon="back" tone="wood" label={p.ui.stopTitle} onClick={p.back} /></span>
+      <Back onClick={p.back} />
       <div className="sh-reader-title">
         <h1 lang={p.book.language} title={p.book.title}>{p.book.title}</h1>
         <span className="reader-page-caption" aria-live="polite">{c.pageOf(p.page + 1, p.book.pages.length)}</span>
       </div>
       <CoinMedallion coins={p.coins} label={c.coins(p.coins)} language={p.guideLanguage} />
-      {!p.finished && <nav className="sh-page-turns" aria-label={p.ui.pages}>
-        <button type="button" className="sh-edge sh-edge-prev" disabled={p.page === 0} aria-label={p.ui.prev} title={p.ui.prev} onClick={p.prev}>
-          <ChevronLeft size={24} aria-hidden="true" />
-        </button>
-        <button type="button" className="sh-edge sh-edge-next" data-ready={p.pageReady || undefined}
-          aria-label={nextLabel} title={nextLabel} onClick={p.next}>
-          <ChevronRight size={24} aria-hidden="true" />
-        </button>
-      </nav>}
       <div role="progressbar" aria-label={p.ui.progressLabel} aria-valuemin={0} aria-valuemax={100} aria-valuenow={p.percent}
         aria-valuetext={p.ui.progressText(p.percent, p.page + 1, p.book.pages.length)} className="sh-reader-progress">
         <i style={{ transform: `scaleX(${Math.max(0, Math.min(100, p.percent)) / 100})` }} />
@@ -166,6 +139,15 @@ export function ShyrakReaderLayout(p: ShyrakReaderProps) {
       <div className="sh-reader-scene sh-reader-caption">
         {!p.els.scene && <img className="sh-reader-fallback" src={SHYRAK_ASSETS.forest.poster} srcSet={SHYRAK_ASSETS.forest.posterSet} sizes="100vw" alt="" decoding="async" />}
         {p.els.scene}
+        {!p.finished && <nav className="sh-page-turns wy-turns" aria-label={p.ui.pages}>
+        <button type="button" className="sh-edge sh-edge-prev" disabled={p.page === 0} aria-label={p.ui.prev} title={p.ui.prev} onClick={p.prev}>
+          <ChevronLeft size={24} aria-hidden="true" />
+        </button>
+        <button type="button" className="sh-edge sh-edge-next" data-ready={p.pageReady || undefined}
+          aria-label={nextLabel} title={nextLabel} onClick={p.next}>
+          <ChevronRight size={24} aria-hidden="true" />
+        </button>
+      </nav>}
         {p.els.rewards}
       </div>
       <div className="sh-reader-text" ref={textRef}>
@@ -190,38 +172,22 @@ export function ShyrakReaderLayout(p: ShyrakReaderProps) {
           <button type="button" ref={toggleRef} className="sh-more-toggle" aria-expanded={more} aria-controls="sh-more-menu" onClick={() => setMore(open => !open)}>
             {more ? <X size={22} aria-hidden="true" /> : <Ellipsis size={22} aria-hidden="true" />}{c.more}
           </button>
-          <ReaderMore open={more} close={closeMore} language={p.guideLanguage} ui={p.ui} market={!!p.toMarket}
+          <ReaderMore open={more} close={closeMore} language={p.guideLanguage} ui={p.ui}
             title={p.book.title} bookLanguage={p.book.language} fontSize={p.fontSize} adjustType={p.adjustType}
-            pageNav={p.els.pageNav} tools={!p.listening && p.els.tools} dark={dark} toggleTheme={() => setDarkAppearance(!dark)}
+            tools={!p.listening && p.els.tools} restart={p.restart} dark={dark} toggleTheme={() => setDarkAppearance(!dark)}
             read={() => { setMore(false); pageRef.current?.focus({ preventScroll: true }); }}
             talk={p.talk && (() => { setMore(false); p.talk?.(); })} spoken={prefs.spoken}
-            toggleVoice={() => prefs.setSpoken(!prefs.spoken)} showSource={p.showSource}>
-            <div className="sh-more-row">
-              <LevelBadge level={level.level} rank={c.ranks[level.rank]} xp={level.xp} from={level.from} to={level.to}
-                levelLabel={c.level(level.level)} xpLabel={c.xp} />
-              {p.toMarket && <MarketButton label={c.market} language={p.guideLanguage} onClick={p.toMarket} />}
-            </div>
-            <div className="sh-stats">
-              <div className="sh-stat" role="group" aria-label={`${c.goal}: ${c.goalValue(today, goal)}`}>
-                <Hourglass /><span aria-hidden="true"><small>{c.goal}</small><b className="sh-stat-pill">{c.goalValue(Math.min(today, 999), goal)}</b></span>
-              </div>
-              <div className="sh-stat" role="group" aria-label={`${c.streak}: ${dayCount(p.guideLanguage, streak)}`}>
-                <FlameIcon lit={streak > 0} /><span aria-hidden="true"><small>{c.streak}</small><b>{dayCount(p.guideLanguage, streak)}</b></span>
-              </div>
-            </div>
-          </ReaderMore>
+            toggleVoice={() => prefs.setSpoken(!prefs.spoken)} showSource={p.showSource} />
         </div>
         <div className="sh-reader-mic">
           {p.listening ? <div className="reader-live-actions">{p.els.pause}</div> : <div className="reader-command-group">{p.els.go}</div>}
         </div>
-        <QuestScroll label={c.quest} fresh={p.percent === 0} onClick={() => setQuest(true)} />
+        <button type="button" className="sh-more-toggle wy-listen" disabled={!p.listen && !p.narrating} aria-pressed={p.narrating}
+          onClick={() => { setMore(false); if (p.narrating) p.stopListening(); else p.listen?.(); }}>
+          {p.narrating ? <Square size={20} fill="currentColor" aria-hidden="true" /> : <Volume2 size={22} aria-hidden="true" />}{p.narrating ? PATH_COPY[p.guideLanguage].page.stop : PATH_COPY[p.guideLanguage].page.listen}
+        </button>
       </div>
     </footer>}
 
-    <Suspense fallback={null}>
-      {quest && <QuestModal open={quest} onClose={() => setQuest(false)} book={p.book}
-        node={{ bookId: p.book.id, title: p.book.title, state: "current", reason: "open", percent: p.percent, block: null }}
-        onStart={() => setQuest(false)} />}
-    </Suspense>
   </div>;
 }

@@ -9,6 +9,7 @@
  * typed or picked answers. The result goes through completeSession, the one completion path: with
  * no words read aloud it records the quiz and pays nothing (coins are for reading aloud).
  */
+import { Back } from "@/path/parts";
 import { shyrakShell } from "@/lib/shell";
 import { useIsWideScreen } from "@/hooks/useIsWideScreen";
 import { SHYRAK_ASSETS } from "@/shyrak/assets";
@@ -214,9 +215,9 @@ export default function BookModePage({ knownProfile, school = false }: { knownPr
     <main className={"world-shell child-shell mode-shell" + (shyrakShell ? " sh-mode-shell" : "")} lang={language} data-mode={mode}>
       {shyrakShell && <div className="sh-mode-scene" aria-hidden="true"><ScenePicture key={pageIndex} sources={scenePictures} /></div>}
       <header className="mode-top">
-        <button type="button" className="round-control" aria-label={m.back} onClick={() => { stop(); navigate(shelf); }}>
+        {shyrakShell ? <Back onClick={() => { stop(); navigate(shelf); }} /> : <button type="button" className="round-control" aria-label={m.back} onClick={() => { stop(); navigate(shelf); }}>
           <ChevronLeft size={22} strokeWidth={2.6} aria-hidden="true" />
-        </button>
+        </button>}
         <div className="mode-title">
           <p className="mode-kicker">{mode === "listen" ? m.modeListen : m.modeSelf}</p>
           <h1 className="font-display font-extrabold">{book.title}</h1>

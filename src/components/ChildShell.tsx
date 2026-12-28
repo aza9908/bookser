@@ -5,8 +5,8 @@
  * The parent area stays behind «Я родитель» on the profiles screen, never in this tab bar.
  */
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Link, useLocation } from "wouter";
-import { BookOpen, ChevronLeft, Flame, House, Medal, Plus, Sparkles } from "lucide-react";
+import { Link, useLocation, useSearch } from "wouter";
+import { BookOpen, ChevronLeft, Flame, House, Medal, Sparkles } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { getAchievements, getProfile, getSessions } from "@/lib/firestore";
 import { childTabs, liveStreak, TAB_LABEL, TAB_PATH, type ChildTab } from "@/lib/childHome";
@@ -17,11 +17,11 @@ import { ProfileAvatar } from "./ProfileAvatar";
 import { GuideSettingsButton, useGuidePreferences } from "./GuidePreferences";
 import { ShyraqSays } from "./ShyraqSays";
 import { shyrakShell } from "@/lib/shell";
-import { CoinPill, RoundButton } from "@/shyrak/ui";
-import { SHYRAK_COPY } from "@/shyrak/copy";
+import { Menu, PlaceTop } from "@/path/parts";
 import "@/shyrak/shyrak.css";
 import "@/shyrak/pages.css";
 import "@/shyrak/navigation.css";
+import "@/path/places.css";
 
 const ICONS: Record<ChildTab, typeof House> = { home: House, library: BookOpen, heroes: Sparkles, progress: Medal };
 
@@ -48,21 +48,13 @@ export function ChildBar({ profile }: { profile: ChildProfile }) {
   </header>;
 }
 
-/**
- * The campfire shell's bar on every child page beside home (design QA 2026-12-17): ONE navigation model.
- * Home (the fire with its HUD) is the hub; every other child page has the same wooden back button to it,
- * the reader, the coins and settings. 48 px controls on one centre line.
- */
+/** The campfire shell's side pages («Мои успехи»): the same top as home, books and rewards, back to the place they were opened from. */
 function CampfireBar({ profile }: { profile: ChildProfile }) {
   const [, navigate] = useLocation();
-  const { language } = useGuidePreferences();
-  const c = SHYRAK_COPY[language] ?? SHYRAK_COPY.ru;
-  const coins = profile.coins ?? 0;
-  return <header className="sh-page-bar" lang={language}>
-    <RoundButton icon="back" tone="wood" label={CHILD_NAV[language].home} onClick={() => navigate(`/home?profile=${encodeURIComponent(profile.id)}`)} />
-    <div className="sh-page-who"><ProfileAvatar profileId={profile.id} value={profile.avatar} size={40} language={language} /><span>{profile.name}</span></div>
-    <div className="sh-page-actions"><CoinPill coins={coins} label={c.coins(coins)} /><GuideSettingsButton /></div>
-  </header>;
+  const query = "?profile=" + encodeURIComponent(profile.id);
+  const rewards = new URLSearchParams(useSearch()).get("from") === "rewards";
+  return <PlaceTop back={() => navigate((rewards ? "/heroes" : "/home") + query)} profile={profile} coins={profile.coins ?? 0}
+    onWho={() => navigate("/profiles?from=" + encodeURIComponent(profile.id))} />;
 }
 
 /**
@@ -84,29 +76,8 @@ export function ChildTabBar({ profileId, current, onAdd, onReselect }: {
   const { language } = useGuidePreferences();
   const [, navigate] = useLocation();
   const labels = TAB_LABEL[language] ?? TAB_LABEL.ru;
-  if (shyrakShell) {
-    const query = "?profile=" + encodeURIComponent(profileId);
-    const tab = (id: "home" | "library") => {
-      const Icon = ICONS[id];
-      return <Link className="sh-nav-item" href={TAB_PATH[id] + query} data-tab={id}
-        aria-current={current === id ? "page" : undefined}
-        onClick={event => {
-          if (current === id) { event.preventDefault(); onReselect?.(); }
-          window.scrollTo({ top: 0, behavior: current === id && !prefersReducedMotion() ? "smooth" : "auto" });
-        }}>
-        <Icon size={25} strokeWidth={2.3} aria-hidden="true" />{labels[id]}
-      </Link>;
-    };
-    return <nav className="sh-navigation" lang={language} aria-label={CHILD_NAV[language].sections}>
-      {tab("home")}
-      <button type="button" className="sh-nav-item" data-tab="add" aria-haspopup="dialog"
-        onClick={onAdd ?? (() => navigate(TAB_PATH.library + query + "&add=1"))}>
-        <Plus size={25} strokeWidth={3} aria-hidden="true" />
-        {{ ru: "Добавить", kk: "Қосу", en: "Add" }[language]}
-      </button>
-      {tab("library")}
-    </nav>;
-  }
+  const from = new URLSearchParams(useSearch()).get("from");
+  if (shyrakShell) return <Menu current={current === "library" ? "books" : current === "heroes" || from === "rewards" ? "rewards" : "home"} profileId={profileId} />;
   return <nav className="child-tabs" lang={language} aria-label={CHILD_NAV[language].sections}>
     <ul>
       {childTabs.map(tab => {

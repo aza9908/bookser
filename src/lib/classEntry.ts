@@ -1,3 +1,6 @@
+/** Schools and classes are closed for now (owner, 2026-12-28): nothing in the app leads to them. The screens stay for the day they open. */
+export const SCHOOL_OPEN = false;
+
 export const CLASS_ENTRY = {
   ru: { student: "Я ученик · войти по коду", room: "Мой класс", teacher: "Кабинет учителя", library: "Библиотека класса",
     pick: "Выбери свой профиль для входа в класс. Почта не нужна. Учитель подтвердит заявку.",
