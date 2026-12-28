@@ -281,6 +281,19 @@ export function bookParts(text: string, maxWords: number): string[] {
   return parts;
 }
 
+/** The iPhone reads a page line by line, with no empty lines: a heading in capitals and a short last line show where a paragraph ends. */
+function printedParagraphs(lines: string[]): string {
+  if (lines.some(line => !line)) return lines.join("\n");
+  const widths = lines.map(line => line.length).sort((a, b) => a - b), short = (widths[Math.floor(widths.length * .75)] ?? 0) * .85;
+  const capitals = (line: string) => /\p{Lu}{2}/u.test(line) && line === line.toUpperCase();
+  return lines.map((line, i) => {
+    const next = lines[i + 1];
+    if (next === undefined) return line;
+    const over = (capitals(line) && !capitals(next)) || (line.length < short && SENTENCE_END.test(line) && /^[\p{Lu}«“"„—–-]/u.test(next));
+    return line + (over ? "\n\n" : "\n");
+  }).join("");
+}
+
 /** Photographed pages one after another: a sentence or a word cut by the turn of a page is whole again. */
 export function joinScans(pages: string[]): string {
   let text = "";
@@ -289,7 +302,7 @@ export function joinScans(pages: string[]): string {
     const lines = page.split("\n").map(line => line.trim());
     while (lines.length > 1 && (isPageNumber(lines[0]) || !lines[0])) lines.shift();
     while (lines.length > 1 && (isPageNumber(lines[lines.length - 1]) || !lines[lines.length - 1])) lines.pop();
-    const next = lines.join("\n");
+    const next = printedParagraphs(lines);
     if (!text) text = next;
     else if (/^\p{Ll}/u.test(next) && !/[.!?…:;]["»“”')\]]*$/u.test(text)) text = /\p{L}[-‐]$/u.test(text) ? text.slice(0, -1) + next : text + " " + next;
     else text += "\n\n" + next;

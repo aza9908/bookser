@@ -152,7 +152,7 @@ function Race({ c, seat, me, other, result, words, note, searching, away, starte
     const at = play.score ? 1 : play.words / words * .76 + play.parts / 3 * .22, side = (who === "you" ? seat : seat ? 0 : 1) as Seat;
     const state = who === "them" && searching ? "…" : who === "them" && away ? c.laneAway : play.score ? <Check aria-label={c.laneDone} /> : play.words >= words ? c.laneTells : `${play.words} / ${words}`;
     return <div className="ra-lane" data-who={who} data-away={who === "them" && away || undefined} style={{ "--at": at } as CSSProperties}>
-      <b>{who === "you" ? c.you : searching ? c.rival : bookser ? "Bookser" : c.players[side]}</b>
+      <b data-widest={c.rival}>{who === "you" ? c.you : searching ? c.rival : bookser ? "Bookser" : c.players[side]}</b>
       <span className="ra-track"><i />{who === "them" && searching ? <em aria-hidden="true">?</em> : who === "them" && bookser ? <span className="ra-runner">{bookser}</span> : <img className="ra-runner" src={portraits[side]} alt="" />}<Flag aria-hidden="true" /></span>
       <small>{state}</small></div>;
   };
