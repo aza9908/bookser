@@ -7,6 +7,8 @@
  * pictures (`pdfPagePictures`) for the same reading path as phone photos.
  */
 
+import { pdfText, type PdfRun } from "./pdfText";
+
 /** Load matching iOS-compatible builds only after picking a PDF. Older Safari
  * lacks Promise.withResolvers and Promise.try in both the page and its worker. */
 async function withPdf<T>(file: File, read: (doc: import("pdfjs-dist").PDFDocumentProxy) => Promise<T>) {
@@ -33,9 +35,10 @@ export interface ImportedFile {
   pdfPages?: string[];
 }
 
-const MAX_PDF_PAGES = 60;
+/** A whole children's book. A longer text is offered in parts (bookParts), not refused. */
+const MAX_PDF_PAGES = 400;
 
-/** Re-joins hyphenated line breaks and collapses PDF line noise into paragraphs. */
+/** Re-joins hyphenated line breaks and collapses line noise into paragraphs. */
 function tidyExtractedText(raw: string): string {
   return raw
     .replace(/-\n(\p{Ll})/gu, "$1")     // wrap-hyphenation: "при-\nключение"
@@ -48,37 +51,24 @@ function tidyExtractedText(raw: string): string {
 
 async function importPdf(file: File): Promise<ImportedFile> {
   return withPdf(file, async doc => {
-    const chunks: string[] = [];
+    const source: { runs: PdfRun[]; view: number[] }[] = [];
     for (let i = 1; i <= Math.min(doc.numPages, MAX_PDF_PAGES); i++) {
       const page = await doc.getPage(i);
       try {
         const content = await page.getTextContent();
-        let lastY: number | null = null;
-        let text = "";
-        for (const item of content.items) {
-          if (!("str" in item)) continue;
-          const y = item.transform[5];
-          if (lastY !== null && Math.abs(y - lastY) > 2) text += "\n";
-          // PDF.js emits real and inferred spaces. Inserting more between
-          // runs splits words at every font change, sometimes every letter.
-          text += item.str;
-          if (item.hasEOL) text += "\n";
-          lastY = item.hasEOL ? null : y;
-        }
-        // A short picture book may have just one word per page. Keep it.
-        // A page number or undecodable glyphs alone still need OCR.
-        chunks.push(/\p{L}/u.test(text) ? tidyExtractedText(text) : "");
+        source.push({ runs: content.items.filter((item): item is typeof item & PdfRun => "str" in item), view: page.getViewport({ scale: 1 }).transform });
       } finally {
         page.cleanup();
       }
     }
-    const text = chunks.filter(Boolean).join("\n\n");
+    const { pages, text } = pdfText(source);
     return {
       text,
-      suggestedTitle: file.name.trim().replace(/\.pdf$/i, ""),
+      // «Колобок (1).pdf» is a second download of the same book.
+      suggestedTitle: file.name.trim().replace(/\.pdf$/i, "").replace(/\s*\(\d+\)$/u, ""),
       pageCount: doc.numPages,
       noTextLayer: !text,
-      pdfPages: chunks,
+      pdfPages: pages,
     };
   });
 }
@@ -192,14 +182,14 @@ async function importFb2(file: File): Promise<ImportedFile> {
 }
 
 /**
- * The pages of a scanned PDF as canvases (at most `max`, about 1600 px on the long side), for
- * the photo reading path. Each canvas is handed over one at a time and can be dropped after use.
+ * The pages of a scanned PDF as canvases (at most `max` after the first `from`, about 1600 px on the long side),
+ * for the photo reading path. Each canvas is handed over one at a time and can be dropped after use.
  */
-export async function pdfPagePictures(file: File, max: number, each: (canvas: HTMLCanvasElement, index: number, total: number) => Promise<void>) {
+export async function pdfPagePictures(file: File, from: number, max: number, each: (canvas: HTMLCanvasElement, index: number, total: number) => Promise<void>) {
   return withPdf(file, async doc => {
-    const total = Math.min(doc.numPages, max);
+    const last = Math.min(doc.numPages, from + max);
     const canvas = document.createElement("canvas");
-    for (let i = 1; i <= total; i++) {
+    for (let i = from + 1; i <= last; i++) {
       const page = await doc.getPage(i);
       try {
         const base = page.getViewport({ scale: 1 });
